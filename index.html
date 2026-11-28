@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>原因特定テスト（中盤）</title>
+<title>原因特定テスト（後半）</title>
 <style>
   body { background: #111; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
   canvas { background: #05050a; border: 2px solid #00ffcc; width: 360px; height: 540px; max-width: 95vw; max-height: 82vh; }
@@ -32,111 +32,32 @@
     showDiag((ev.message || "Error") + " @L" + (ev.lineno || "?"));
   });
 
-  const HIGH_SCORE_KEY = "roguelike_shooting_highscore_v1";
-  const PLAYER_INVINCIBLE_DURATION = 90;
-  const BARRIER_ITEM_DURATION = 300;
-  const BASE_PLAYER_SPEED = 2.2;
-  const MAX_WAVE = 10;
-  const MAX_BOMBS = 3;
-  const MAX_BARRIERS = 3;
-  const MAX_PETS = 3;
-
-  function createSafeAudio(src) {
-    try {
-      const audio = new Audio(src);
-      audio.loop = true;
-      audio.volume = 0.45;
-      audio.addEventListener("error", () => {});
-      return audio;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  const menuBgm = createSafeAudio("./menu_bgm.mp3");
-  const gameBgm = createSafeAudio("./bgm.mp3");
-  let isMuted = false;
-
-  let isDebugMode = false;
-  let isGodMode = false;
-  let secretTapCount = 0;
-  let lastSecretTapTime = 0;
-
-  function createSafeImage(src) {
-    const img = new Image();
-    img.hasError = false;
-    img.onerror = () => { img.hasError = true; };
-    img.src = src;
-    return img;
-  }
-
-  const playerSprite = createSafeImage("./player.png");
-  const enemySprites = {
-    normal: createSafeImage("./enemy_normal.png"),
-    zigzag: createSafeImage("./enemy_zigzag.png"),
-    dash: createSafeImage("./enemy_dash.png"),
-    tank: createSafeImage("./enemy_tank.png"),
-    weave: createSafeImage("./enemy_weave.png"),
-    erratic: createSafeImage("./enemy_erratic.png"),
-    midBoss: createSafeImage("./boss_mid.png"),
-    finalBoss: createSafeImage("./boss_final.png")
-  };
-
-  let gameState = "menu";
-  let confirmReset = false;
-  let score = 0;
-  let highScore = 0;
-  let wave = 1;
-  let frameCount = 0;
+  // 後半ブロックの検証（upgradePool と generateChoices の周辺）
+  let wave = 7;
   let choices = [];
-
-  const STAR_COLORS = ["#ffffff", "#cceeff", "#aaddff", "#fff5cc", "#80ffea"];
-  const stars = [];
-
-  function initStarfield() {
-    stars.length = 0;
-    const layers = [
-      { count: 34, minSize: 1.0, maxSize: 1.4, minSpeed: 0.45, maxSpeed: 0.85, minAlpha: 0.28, maxAlpha: 0.52 },
-      { count: 20, minSize: 1.6, maxSize: 2.2, minSpeed: 1.25, maxSpeed: 1.95, minAlpha: 0.50, maxAlpha: 0.78 },
-      { count: 11, minSize: 2.4, maxSize: 3.1, minSpeed: 2.40, maxSpeed: 3.50, minAlpha: 0.75, maxAlpha: 1.00 }
-    ];
-    for (const layer of layers) {
-      for (let i = 0; i < layer.count; i++) {
-        stars.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          size: layer.minSize + Math.random() * (layer.maxSize - layer.minSize),
-          speed: layer.minSpeed + Math.random() * (layer.maxSpeed - layer.minSpeed),
-          alpha: layer.minAlpha + Math.random() * (layer.maxAlpha - layer.minAlpha),
-          color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
-          twinklePhase: Math.random() * Math.PI * 2
-        });
-      }
-    }
-  }
-
+  const MAX_PETS = 3;
   const player = {
-    x: canvas.width / 2 - 20,
-    y: canvas.height - 75,
-    width: 40,
-    height: 40,
-    speed: BASE_PLAYER_SPEED,
-    hp: 3,
+    bulletCount: 1,
+    fireInterval: 16,
+    bulletDamage: 1,
     maxHp: 3,
-    invincibleTimer: 0,
-    barrierTimer: 0,
+    hp: 3,
     barriers: 0,
     bombs: 0,
-    homingLevel: 0,
-    petCount: 0,
-    fireInterval: 16,
-    bulletCount: 1,
     bulletSpeed: 9,
-    bulletDamage: 1,
+    speed: 2.2,
     bulletWidth: 6,
     bulletHeight: 14,
-    color: "#00ffcc"
+    homingLevel: 0,
+    petCount: 0
   };
+
+  function getHomingInterval(level) {
+    if (level <= 0) return Infinity;
+    if (level === 1) return 6;
+    if (level === 2) return 4;
+    return 2;
+  }
 
   const STAR_PICK_WEIGHTS_NORMAL = { 1: 8, 2: 3, 3: 1 };
   const STAR_PICK_WEIGHTS_LATE = { 1: 4, 2: 7, 3: 4 };
@@ -151,24 +72,74 @@
     return Math.max(1, Math.min(3, fixedStars || 1));
   }
 
-  function midTestLoop() {
-    ctx.fillStyle = "#05050a";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    for (const s of stars) {
-      s.y += s.speed * 0.5;
-      if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x, s.y, s.size, s.size);
-    }
-    ctx.fillStyle = "#00ffcc";
-    ctx.font = "bold 14px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("中盤ブロック正常動作OK", canvas.width / 2, 60);
-    requestAnimationFrame(midTestLoop);
+  const upgradePool = [
+    { id: "spreadBasic", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "拡散ショット", applyWithStars: (s) => { player.bulletCount = Math.min(7, player.bulletCount + (s === 3 ? 2 : 1)); }, getDesc: (s) => "弾の同時発射数を +" + (s === 3 ? 2 : 1) },
+    { id: "spreadPlus", minWave: 6, fixedStars: 3, rarity: "normal", baseTitle: "拡散ショットプラス", applyWithStars: (s) => { player.bulletCount = Math.min(7, player.bulletCount + (s === 3 ? 2 : 2)); }, getDesc: (s) => "弾の同時発射数を +" + (s === 3 ? 2 : 2) },
+    { id: "rapid", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "超連射エンジン", applyWithStars: () => { player.fireInterval = Math.max(5, Math.floor(player.fireInterval * 0.78)); }, getDesc: () => "弾の発射間隔を短縮" },
+    { id: "power", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "高威力プラズマ", applyWithStars: () => { player.bulletDamage += 1; }, getDesc: () => "弾の攻撃力 +1" },
+    { id: "heal", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ナノリペア", applyWithStars: () => { player.maxHp += 1; player.hp = player.maxHp; }, getDesc: () => "最大HP+1全回復" },
+    { id: "speed", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "高速弾丸", applyWithStars: () => { player.bulletSpeed += 2.5; }, getDesc: () => "弾のスピードUP" },
+    { id: "moveSpeed", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ブースターアクセル", applyWithStars: () => { player.speed = Math.min(7.5, Number((player.speed + 1.0).toFixed(1))); }, getDesc: () => "自機の移動速度UP (+1.0)" },
+    { id: "bulletSize", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ビッグバレット", applyWithStars: () => { player.bulletWidth = Math.min(24, player.bulletWidth + 3); player.bulletHeight = Math.min(34, player.bulletHeight + 4); }, getDesc: () => "弾のサイズUP" },
+    { id: "homing", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ホーミング弾", applyWithStars: () => { player.homingLevel = Math.min(3, player.homingLevel + 1); }, getDesc: () => getHomingInterval(Math.min(3, player.homingLevel + 1)) + "発に1回追尾弾" },
+    { id: "pet", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ペット召喚", applyWithStars: () => { player.petCount = Math.min(MAX_PETS, player.petCount + 1); }, getDesc: () => "ペット追加" },
+    { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); }, getDesc: () => "移動速度UP＆巨大弾化" }
+  ];
+
+  function getCardPickWeight(card, weightsMap = getCurrentStarWeights()) {
+    const rank = rollCardStarsForFixedRank(card.fixedStars);
+    return weightsMap[rank] || 1;
   }
 
-  initStarfield();
-  midTestLoop();
+  function pickWeightedCard(pool, weightsMap = getCurrentStarWeights()) {
+    const totalWeight = pool.reduce((sum, item) => sum + getCardPickWeight(item, weightsMap), 0);
+    if (totalWeight <= 0) return pool[pool.length - 1];
+    let roll = Math.random() * totalWeight;
+    for (const item of pool) {
+      roll -= getCardPickWeight(item, weightsMap);
+      if (roll <= 0) return item;
+    }
+    return pool[pool.length - 1];
+  }
+
+  function generateChoices() {
+    const eligiblePool = upgradePool.filter((u) => {
+      if (u.minWave && wave < u.minWave) return false;
+      if (u.id === "homing" && player.homingLevel >= 3) return false;
+      if (u.id === "pet" && player.petCount >= MAX_PETS) return false;
+      return true;
+    });
+    const weightsMap = getCurrentStarWeights();
+    const remaining = [...eligiblePool];
+    choices = [];
+    let star3Count = 0;
+
+    while (choices.length < 3 && remaining.length > 0) {
+      const candidatePool = star3Count >= MAX_STAR3_PER_CHOICE
+        ? remaining.filter((item) => rollCardStarsForFixedRank(item.fixedStars) < 3)
+        : remaining;
+      const activePool = candidatePool.length > 0 ? candidatePool : remaining;
+      const pickedCard = pickWeightedCard(activePool, weightsMap);
+      const starsCount = rollCardStarsForFixedRank(pickedCard.fixedStars);
+      if (starsCount === 3) star3Count++;
+      choices.push({ card: pickedCard, stars: starsCount, rarity: pickedCard.rarity, apply: () => pickedCard.applyWithStars(starsCount) });
+      remaining.splice(remaining.indexOf(pickedCard), 1);
+    }
+  }
+
+  generateChoices();
+
+  ctx.fillStyle = "#05050a";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#00ffcc";
+  ctx.font = "bold 14px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("後半テストOK (枚数: " + choices.length + ")", canvas.width / 2, 120);
+  choices.forEach((c, i) => {
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("★".repeat(c.stars) + " " + c.card.baseTitle, canvas.width / 2, 160 + i * 28);
+  });
 </script>
 </body>
 </html>
