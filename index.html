@@ -869,9 +869,16 @@
   }
 
   // 星ランク制（★1〜★3）強化カード一覧
-  // 出現重み：★1 = 8、★2 = 3、★3 = 1（1回の選択での★3は最大1枚まで）
-  const STAR_PICK_WEIGHTS = { 1: 8, 2: 3, 3: 1 };
+  // WAVE 1〜7: ★1 = 8、★2 = 3、★3 = 1
+  // WAVE 8以降: ★1 = 8、★2 = 5、★3 = 2.5（1回の選択での★3は最大1枚まで）
+  const STAR_PICK_WEIGHTS_NORMAL = { 1: 8, 2: 3, 3: 1 };
+  const STAR_PICK_WEIGHTS_LATE = { 1: 8, 2: 5, 3: 2.5 };
+  const LATE_WAVE_THRESHOLD = 8;
   const MAX_STAR3_PER_CHOICE = 1;
+
+  function getCurrentStarWeights() {
+    return wave >= LATE_WAVE_THRESHOLD ? STAR_PICK_WEIGHTS_LATE : STAR_PICK_WEIGHTS_NORMAL;
+  }
 
   function getStarLabel(starsCount) {
     const s = Math.max(1, Math.min(3, starsCount || 1));
@@ -885,7 +892,7 @@
   const upgradePool = [
     {
       id: "spreadBasic",
-      minWave: 1,
+      minWave: 2,
       fixedStars: 2,
       rarity: "normal",
       baseTitle: "拡散ショット",
@@ -900,7 +907,7 @@
     },
     {
       id: "spreadPlus",
-      minWave: 1,
+      minWave: 6,
       fixedStars: 3,
       rarity: "normal",
       baseTitle: "拡散ショットプラス",
@@ -985,7 +992,7 @@
     },
     {
       id: "homing",
-      minWave: 1,
+      minWave: 2,
       fixedStars: 2,
       rarity: "normal",
       baseTitle: "ホーミング弾",
@@ -999,7 +1006,7 @@
     },
     {
       id: "pet",
-      minWave: 1,
+      minWave: 2,
       fixedStars: 2,
       rarity: "normal",
       baseTitle: "ペット召喚",
@@ -1013,7 +1020,7 @@
     },
     {
       id: "hyperBlitz",
-      minWave: 3,
+      minWave: 6,
       fixedStars: 3,
       rarity: "rare",
       baseTitle: "ハイパーブリッツ",
@@ -1035,17 +1042,17 @@
     return { title, desc, starsCount };
   }
 
-  function getCardPickWeight(card) {
+  function getCardPickWeight(card, weightsMap = getCurrentStarWeights()) {
     const rank = rollCardStarsForFixedRank(card.fixedStars);
-    return STAR_PICK_WEIGHTS[rank] || 1;
+    return weightsMap[rank] || 1;
   }
 
-  function pickWeightedCard(pool) {
-    const totalWeight = pool.reduce((sum, item) => sum + getCardPickWeight(item), 0);
+  function pickWeightedCard(pool, weightsMap = getCurrentStarWeights()) {
+    const totalWeight = pool.reduce((sum, item) => sum + getCardPickWeight(item, weightsMap), 0);
     if (totalWeight <= 0) return pool[pool.length - 1];
     let roll = Math.random() * totalWeight;
     for (const item of pool) {
-      roll -= getCardPickWeight(item);
+      roll -= getCardPickWeight(item, weightsMap);
       if (roll <= 0) return item;
     }
     return pool[pool.length - 1];
@@ -1059,6 +1066,7 @@
       return true;
     });
 
+    const weightsMap = getCurrentStarWeights();
     const remaining = [...eligiblePool];
     choices = [];
     let star3Count = 0;
@@ -1069,7 +1077,7 @@
         : remaining;
 
       const activePool = candidatePool.length > 0 ? candidatePool : remaining;
-      const pickedCard = pickWeightedCard(activePool);
+      const pickedCard = pickWeightedCard(activePool, weightsMap);
       const starsCount = rollCardStarsForFixedRank(pickedCard.fixedStars);
 
       if (starsCount === 3) {
