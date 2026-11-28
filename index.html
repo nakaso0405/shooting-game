@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>エラー診断</title>
+<style>
+  body { background: #111; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
+  canvas { background: #05050a; border: 2px solid #00ffcc; width: 360px; height: 540px; max-width: 95vw; max-height: 82vh; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="360" height="540"></canvas>
+<script>
+  const c = document.getElementById("gameCanvas");
+  const g = c.getContext("2d");
+  function showDiag(msg) {
+    g.fillStyle = "#05050a";
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#ff5577";
+    g.font = "bold 13px sans-serif";
+    g.textAlign = "center";
+    g.fillText("DIAG:", c.width / 2, 120);
+    g.fillStyle = "#ffffff";
+    g.font = "12px sans-serif";
+    const lines = String(msg).match(/.{1,28}/g) || [String(msg)];
+    lines.forEach((line, idx) => g.fillText(line, c.width / 2, 150 + idx * 18));
+  }
+  window.addEventListener("error", (ev) => {
+    showDiag((ev.message || "Error") + " @L" + (ev.lineno || "?"));
+  });
+  showDiag("診断フック起動OK（次は本体コード確認）");
+</script>
+</body>
+</html>
