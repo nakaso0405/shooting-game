@@ -106,13 +106,29 @@
     syncBgmPlayback();
   }
 
-  // 画像の安全読み込み（読み込み前・失敗時は自動でイラスト図形にフォールバック）
+  // 画像の安全読み込み（アップロード済みの画像を優先し、未配置・読み込み前は図形にフォールバック）
   function createSafeImage(src) {
     const img = new Image();
+    img.srcBase = src;
     img.hasError = false;
-    img.onerror = () => { img.hasError = true; };
+    img.retryCount = 0;
+    img.onerror = () => {
+      img.hasError = true;
+    };
+    img.onload = () => {
+      img.hasError = false;
+    };
     img.src = src;
     return img;
+  }
+
+  function retryImageIfNeeded(img) {
+    if (!img || !img.srcBase) return;
+    if (img.hasError && img.retryCount < 3 && frameCount % 90 === 0) {
+      img.retryCount++;
+      img.hasError = false;
+      img.src = img.srcBase + "?v=" + img.retryCount;
+    }
   }
 
   const playerSprite = createSafeImage("./player.png");
@@ -128,7 +144,9 @@
   };
 
   function drawSpriteIfReady(img, x, y, width, height) {
-    if (img && !img.hasError && img.complete && img.naturalWidth > 0) {
+    if (!img) return false;
+    retryImageIfNeeded(img);
+    if (!img.hasError && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
       try {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
@@ -1833,7 +1851,15 @@
     }
   }
 
-  // ボス行動＆描画
+  // ボス行動＆描画（./boss_mid.png と ./boss_final.png があれば優先表示）
+  function drawBossBody(bossObj) {
+    const sprite = bossObj.type === "mid" ? enemySprites.midBoss : enemySprites.finalBoss;
+    if (drawSpriteIfReady(sprite, bossObj.x, bossObj.y, bossObj.width, bossObj.height)) {
+      return;
+    }
+    drawEnemyIllustration(bossObj);
+  }
+
   function updateAndDrawBoss() {
     if (!boss) return;
 
@@ -1871,9 +1897,7 @@
         }
       }
 
-      if (!drawSpriteIfReady(enemySprites.midBoss, boss.x, boss.y, boss.width, boss.height)) {
-        drawEnemyIllustration(boss);
-      }
+      drawBossBody(boss);
 
       const barWidth = 140, barX = (canvas.width - barWidth) / 2;
       ctx.fillStyle = "#333";
@@ -1920,9 +1944,7 @@
         });
       }
 
-      if (!drawSpriteIfReady(enemySprites.finalBoss, boss.x, boss.y, boss.width, boss.height)) {
-        drawEnemyIllustration(boss);
-      }
+      drawBossBody(boss);
 
       const barWidth = 170, barX = (canvas.width - barWidth) / 2;
       ctx.fillStyle = "#333";
@@ -2236,7 +2258,7 @@
     const bombBtn = getBombButtonRect();
     const hasBomb = player.bombs > 0;
     ctx.save();
-    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)";
+    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)");
     ctx.strokeStyle = hasBomb ? "#ff9100" : "#556677";
     ctx.lineWidth = 2;
     ctx.fillRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height);
@@ -2523,7 +2545,7 @@
     for (let i = 0; i < items.length; i++) drawItem(items[i]);
 
     if (wave === 5 || wave === 10) {
-      if (boss) drawEnemyIllustration(boss);
+      if (boss) drawBossBody(boss);
     } else {
       for (let i = 0; i < enemies.length; i++) drawEnemyIllustration(enemies[i]);
     }
