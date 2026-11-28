@@ -1,9 +1,9 @@
-　<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>原因特定テスト（前半）</title>
+<title>原因特定テスト（中盤）</title>
 <style>
   body { background: #111; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
   canvas { background: #05050a; border: 2px solid #00ffcc; width: 360px; height: 540px; max-width: 95vw; max-height: 82vh; }
@@ -32,9 +32,6 @@
     showDiag((ev.message || "Error") + " @L" + (ev.lineno || "?"));
   });
 
-  showDiag("前半テスト開始...");
-
-  // ここから本体前半の検証
   const HIGH_SCORE_KEY = "roguelike_shooting_highscore_v1";
   const PLAYER_INVINCIBLE_DURATION = 90;
   const BARRIER_ITEM_DURATION = 300;
@@ -43,6 +40,55 @@
   const MAX_BOMBS = 3;
   const MAX_BARRIERS = 3;
   const MAX_PETS = 3;
+
+  function createSafeAudio(src) {
+    try {
+      const audio = new Audio(src);
+      audio.loop = true;
+      audio.volume = 0.45;
+      audio.addEventListener("error", () => {});
+      return audio;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const menuBgm = createSafeAudio("./menu_bgm.mp3");
+  const gameBgm = createSafeAudio("./bgm.mp3");
+  let isMuted = false;
+
+  let isDebugMode = false;
+  let isGodMode = false;
+  let secretTapCount = 0;
+  let lastSecretTapTime = 0;
+
+  function createSafeImage(src) {
+    const img = new Image();
+    img.hasError = false;
+    img.onerror = () => { img.hasError = true; };
+    img.src = src;
+    return img;
+  }
+
+  const playerSprite = createSafeImage("./player.png");
+  const enemySprites = {
+    normal: createSafeImage("./enemy_normal.png"),
+    zigzag: createSafeImage("./enemy_zigzag.png"),
+    dash: createSafeImage("./enemy_dash.png"),
+    tank: createSafeImage("./enemy_tank.png"),
+    weave: createSafeImage("./enemy_weave.png"),
+    erratic: createSafeImage("./enemy_erratic.png"),
+    midBoss: createSafeImage("./boss_mid.png"),
+    finalBoss: createSafeImage("./boss_final.png")
+  };
+
+  let gameState = "menu";
+  let confirmReset = false;
+  let score = 0;
+  let highScore = 0;
+  let wave = 1;
+  let frameCount = 0;
+  let choices = [];
 
   const STAR_COLORS = ["#ffffff", "#cceeff", "#aaddff", "#fff5cc", "#80ffea"];
   const stars = [];
@@ -69,7 +115,43 @@
     }
   }
 
-  function testLoop() {
+  const player = {
+    x: canvas.width / 2 - 20,
+    y: canvas.height - 75,
+    width: 40,
+    height: 40,
+    speed: BASE_PLAYER_SPEED,
+    hp: 3,
+    maxHp: 3,
+    invincibleTimer: 0,
+    barrierTimer: 0,
+    barriers: 0,
+    bombs: 0,
+    homingLevel: 0,
+    petCount: 0,
+    fireInterval: 16,
+    bulletCount: 1,
+    bulletSpeed: 9,
+    bulletDamage: 1,
+    bulletWidth: 6,
+    bulletHeight: 14,
+    color: "#00ffcc"
+  };
+
+  const STAR_PICK_WEIGHTS_NORMAL = { 1: 8, 2: 3, 3: 1 };
+  const STAR_PICK_WEIGHTS_LATE = { 1: 4, 2: 7, 3: 4 };
+  const LATE_CHOICE_MIN_WAVE = 7;
+  const MAX_STAR3_PER_CHOICE = 1;
+
+  function getCurrentStarWeights() {
+    return wave >= LATE_CHOICE_MIN_WAVE ? STAR_PICK_WEIGHTS_LATE : STAR_PICK_WEIGHTS_NORMAL;
+  }
+
+  function rollCardStarsForFixedRank(fixedStars) {
+    return Math.max(1, Math.min(3, fixedStars || 1));
+  }
+
+  function midTestLoop() {
     ctx.fillStyle = "#05050a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     for (const s of stars) {
@@ -81,12 +163,12 @@
     ctx.fillStyle = "#00ffcc";
     ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("前半ブロック正常動作OK", canvas.width / 2, 60);
-    requestAnimationFrame(testLoop);
+    ctx.fillText("中盤ブロック正常動作OK", canvas.width / 2, 60);
+    requestAnimationFrame(midTestLoop);
   }
 
   initStarfield();
-  testLoop();
+  midTestLoop();
 </script>
 </body>
 </html>
