@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>エラー診断</title>
+<title>原因特定テスト（前半）</title>
 <style>
   body { background: #111; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
   canvas { background: #05050a; border: 2px solid #00ffcc; width: 360px; height: 540px; max-width: 95vw; max-height: 82vh; }
@@ -12,24 +12,81 @@
 <body>
 <canvas id="gameCanvas" width="360" height="540"></canvas>
 <script>
-  const c = document.getElementById("gameCanvas");
-  const g = c.getContext("2d");
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
   function showDiag(msg) {
-    g.fillStyle = "#05050a";
-    g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = "#ff5577";
-    g.font = "bold 13px sans-serif";
-    g.textAlign = "center";
-    g.fillText("DIAG:", c.width / 2, 120);
-    g.fillStyle = "#ffffff";
-    g.font = "12px sans-serif";
+    ctx.fillStyle = "#05050a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ff5577";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("DIAG:", canvas.width / 2, 120);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "12px sans-serif";
     const lines = String(msg).match(/.{1,28}/g) || [String(msg)];
-    lines.forEach((line, idx) => g.fillText(line, c.width / 2, 150 + idx * 18));
+    lines.forEach((line, idx) => ctx.fillText(line, canvas.width / 2, 150 + idx * 18));
   }
+
   window.addEventListener("error", (ev) => {
     showDiag((ev.message || "Error") + " @L" + (ev.lineno || "?"));
   });
-  showDiag("診断フック起動OK（次は本体コード確認）");
+
+  showDiag("前半テスト開始...");
+
+  // ここから本体前半の検証
+  const HIGH_SCORE_KEY = "roguelike_shooting_highscore_v1";
+  const PLAYER_INVINCIBLE_DURATION = 90;
+  const BARRIER_ITEM_DURATION = 300;
+  const BASE_PLAYER_SPEED = 2.2;
+  const MAX_WAVE = 10;
+  const MAX_BOMBS = 3;
+  const MAX_BARRIERS = 3;
+  const MAX_PETS = 3;
+
+  const STAR_COLORS = ["#ffffff", "#cceeff", "#aaddff", "#fff5cc", "#80ffea"];
+  const stars = [];
+
+  function initStarfield() {
+    stars.length = 0;
+    const layers = [
+      { count: 34, minSize: 1.0, maxSize: 1.4, minSpeed: 0.45, maxSpeed: 0.85, minAlpha: 0.28, maxAlpha: 0.52 },
+      { count: 20, minSize: 1.6, maxSize: 2.2, minSpeed: 1.25, maxSpeed: 1.95, minAlpha: 0.50, maxAlpha: 0.78 },
+      { count: 11, minSize: 2.4, maxSize: 3.1, minSpeed: 2.40, maxSpeed: 3.50, minAlpha: 0.75, maxAlpha: 1.00 }
+    ];
+    for (const layer of layers) {
+      for (let i = 0; i < layer.count; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: layer.minSize + Math.random() * (layer.maxSize - layer.minSize),
+          speed: layer.minSpeed + Math.random() * (layer.maxSpeed - layer.minSpeed),
+          alpha: layer.minAlpha + Math.random() * (layer.maxAlpha - layer.minAlpha),
+          color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
+          twinklePhase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+
+  function testLoop() {
+    ctx.fillStyle = "#05050a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const s of stars) {
+      s.y += s.speed * 0.5;
+      if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    }
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("前半ブロック正常動作OK", canvas.width / 2, 60);
+    requestAnimationFrame(testLoop);
+  }
+
+  initStarfield();
+  testLoop();
 </script>
 </body>
 </html>
