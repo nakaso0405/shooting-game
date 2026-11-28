@@ -1626,4 +1626,1052 @@
       ctx.arc(cx - 7, cy - 4, 6, 0, Math.PI * 2);
       ctx.arc(cx + 8, cy + 6, 5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (e
+    } else if (e.type === "weave") {
+      ctx.fillStyle = "#00695c";
+      ctx.beginPath();
+      ctx.moveTo(cx, e.y + e.height);
+      ctx.lineTo(e.x + e.width, e.y + 12);
+      ctx.lineTo(cx + 8, e.y + 4);
+      ctx.lineTo(cx - 8, e.y + 4);
+      ctx.lineTo(e.x, e.y + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#1de9b6";
+      ctx.beginPath();
+      ctx.moveTo(cx, e.y + 8);
+      ctx.lineTo(cx + 9, e.y + 22);
+      ctx.lineTo(cx, e.y + 28);
+      ctx.lineTo(cx - 9, e.y + 22);
+      ctx.closePath();
+      ctx.fill();
+    } else if (e.type === "erratic") {
+      ctx.fillStyle = "#4a148c";
+      ctx.beginPath();
+      ctx.moveTo(cx, e.y + 2);
+      ctx.lineTo(e.x + e.width - 2, cy);
+      ctx.lineTo(cx, e.y + e.height - 2);
+      ctx.lineTo(e.x + 2, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#ff4081";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffea00";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "midBoss") {
+      ctx.fillStyle = "#4a148c";
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y + 12);
+      ctx.lineTo(e.x + e.width, e.y + 12);
+      ctx.lineTo(e.x + e.width - 14, e.y + e.height - 6);
+      ctx.lineTo(cx, e.y + e.height + 6);
+      ctx.lineTo(e.x + 14, e.y + e.height - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#e040fb";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#00ffcc";
+      ctx.beginPath();
+      ctx.arc(cx, e.y + e.height * 0.48, e.width * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "finalBoss") {
+      ctx.fillStyle = "#880e4f";
+      ctx.beginPath();
+      ctx.moveTo(e.x + 8, e.y + 8);
+      ctx.lineTo(e.x + e.width - 8, e.y + 8);
+      ctx.lineTo(e.x + e.width, e.y + e.height * 0.55);
+      ctx.lineTo(e.x + e.width - 16, e.y + e.height);
+      ctx.lineTo(e.x + 16, e.y + e.height);
+      ctx.lineTo(e.x, e.y + e.height * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#ff1744";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffd600";
+      ctx.beginPath();
+      ctx.arc(cx, cy, e.width * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#c62828";
+      ctx.beginPath();
+      ctx.moveTo(cx, e.y + e.height);
+      ctx.lineTo(e.x, e.y + 10);
+      ctx.lineTo(e.x + 8, e.y + 4);
+      ctx.lineTo(e.x + e.width - 8, e.y + 4);
+      ctx.lineTo(e.x + e.width, e.y + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#ff8a80";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffeb3b";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 5, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function updateAndDrawEnemy(e) {
+    e.y += e.speed;
+    if (e.type === "zigzag") {
+      e.phase += 0.08;
+      e.x = Math.max(0, Math.min(canvas.width - e.width, e.baseX + Math.sin(e.phase) * 45));
+    } else if (e.type === "weave") {
+      e.x += e.vx;
+      if (e.x <= 2) { e.x = 2; e.vx = Math.abs(e.vx); }
+      else if (e.x >= canvas.width - e.width - 2) { e.x = canvas.width - e.width - 2; e.vx = -Math.abs(e.vx); }
+    } else if (e.type === "erratic") {
+      e.shiftTimer--;
+      if (e.shiftTimer <= 0) {
+        e.shiftTimer = 20 + Math.floor(Math.random() * 20);
+        e.vx = Math.random() < 0.22 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 3.3);
+      }
+      e.x += e.vx;
+      if (e.x <= 2) { e.x = 2; e.vx = Math.abs(e.vx || 2.5); }
+      else if (e.x >= canvas.width - e.width - 2) { e.x = canvas.width - e.width - 2; e.vx = -Math.abs(e.vx || 2.5); }
+    }
+    drawEnemyIllustration(e);
+  }
+
+  function isColliding(a, b) {
+    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  }
+
+  function shootBullets() {
+    shotSequenceCount++;
+    const homingInterval = getHomingInterval(player.homingLevel);
+    const isHomingShot = player.homingLevel > 0 && (shotSequenceCount % homingInterval === 0);
+
+    const centerX = player.x + player.width / 2 - player.bulletWidth / 2;
+    const count = player.bulletCount;
+    const spreadStep = 0.42;
+
+    for (let i = 0; i < count; i++) {
+      const offsetIndex = i - (count - 1) / 2;
+      const angle = offsetIndex * spreadStep * 0.45;
+      bullets.push({
+        x: centerX,
+        y: player.y,
+        width: player.bulletWidth,
+        height: player.bulletHeight,
+        vx: Math.sin(angle) * player.bulletSpeed,
+        vy: Math.cos(angle) * player.bulletSpeed,
+        damage: player.bulletDamage,
+        homing: isHomingShot,
+        fromPet: false
+      });
+    }
+  }
+
+  function findNearestTarget(bx, by) {
+    let bestTarget = null;
+    let bestDist = Infinity;
+
+    if (boss) {
+      const tx = boss.x + boss.width / 2;
+      const ty = boss.y + boss.height / 2;
+      const dist = Math.hypot(tx - bx, ty - by);
+      if (dist < bestDist) { bestDist = dist; bestTarget = { x: tx, y: ty }; }
+    }
+
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (e.y + e.height < 0) continue;
+      const tx = e.x + e.width / 2;
+      const ty = e.y + e.height / 2;
+      const dist = Math.hypot(tx - bx, ty - by);
+      if (dist < bestDist) { bestDist = dist; bestTarget = { x: tx, y: ty }; }
+    }
+    return bestTarget;
+  }
+
+  function updateAndDrawPlayerBullets() {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      if (b.homing && player.homingLevel > 0) {
+        const bx = b.x + b.width / 2;
+        const by = b.y + b.height / 2;
+        const target = findNearestTarget(bx, by);
+        if (target) {
+          const speed = Math.hypot(b.vx, -b.vy) || player.bulletSpeed;
+          const currentAngle = Math.atan2(-b.vy, b.vx);
+          const desiredAngle = Math.atan2(target.y - by, target.x - bx);
+          let diff = desiredAngle - currentAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const maxTurn = 0.045 + player.homingLevel * 0.022;
+          const newAngle = currentAngle + Math.max(-maxTurn, Math.min(maxTurn, diff));
+          b.vx = Math.cos(newAngle) * speed;
+          b.vy = -Math.sin(newAngle) * speed;
+        }
+      }
+
+      b.x += b.vx;
+      b.y -= b.vy;
+
+      ctx.fillStyle = b.homing ? "#80ffea" : (b.fromPet ? "#ff80ab" : "#ffff00");
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+
+      if (b.y < -25 || b.y > canvas.height + 25 || b.x < -25 || b.x > canvas.width + 25) {
+        bullets.splice(i, 1);
+      }
+    }
+  }
+
+  // ボス行動＆描画
+  function updateAndDrawBoss() {
+    if (!boss) return;
+
+    boss.x += boss.vx;
+    if (boss.x <= 10 || boss.x + boss.width >= canvas.width - 10) boss.vx *= -1;
+
+    const cx = boss.x + boss.width / 2;
+    const cy = boss.y + boss.height / 2;
+
+    boss.shootTimer++;
+    boss.subPatternTimer++;
+
+    if (boss.type === "mid") {
+      if (boss.subPatternTimer >= 360) boss.subPatternTimer = 0;
+      const isSpreadMode = (boss.subPatternTimer >= 180 && boss.subPatternTimer < 240);
+
+      if (isSpreadMode) {
+        if (boss.shootTimer >= 10) {
+          boss.shootTimer = 0;
+          const bulletCount = 16;
+          for (let i = 0; i < bulletCount; i++) {
+            const angle = (Math.PI * 2 * i) / bulletCount + (boss.subPatternTimer * 0.05);
+            enemyBullets.push({ x: cx - 6, y: cy - 6, width: 12, height: 12, vx: Math.cos(angle) * 3.2, vy: Math.sin(angle) * 3.2, damage: 1, color: "#00ffff" });
+          }
+        }
+      } else if (boss.shootTimer >= 42) {
+        boss.shootTimer = 0;
+        boss.patternCount++;
+        const originX = cx - 4.5, originY = boss.y + boss.height;
+        const speeds = (boss.patternCount % 3 === 0)
+          ? [{ vx: -3.2, vy: 4.5 }, { vx: -1.6, vy: 5.2 }, { vx: 0, vy: 5.8 }, { vx: 1.6, vy: 5.2 }, { vx: 3.2, vy: 4.5 }]
+          : [{ vx: -2.0, vy: 5.0 }, { vx: 0, vy: 5.6 }, { vx: 2.0, vy: 5.0 }];
+        for (const s of speeds) {
+          enemyBullets.push({ x: originX, y: originY, width: 9, height: 9, vx: s.vx, vy: s.vy, damage: 1, color: "#ff55aa" });
+        }
+      }
+
+      if (!drawSpriteIfReady(enemySprites.midBoss, boss.x, boss.y, boss.width, boss.height)) {
+        drawEnemyIllustration(boss);
+      }
+
+      const barWidth = 140, barX = (canvas.width - barWidth) / 2;
+      ctx.fillStyle = "#333";
+      ctx.fillRect(barX, boss.y - 16, barWidth, 8);
+      ctx.fillStyle = isSpreadMode ? "#00ffff" : "#c77dff";
+      ctx.fillRect(barX, boss.y - 16, barWidth * Math.max(0, boss.hp / boss.maxHp), 8);
+
+      ctx.fillStyle = isSpreadMode ? "#00ffff" : "#e0aaff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(boss.name + (isSpreadMode ? " [RADIAL BURST]" : "") + "  HP: " + Math.max(0, boss.hp) + " / " + boss.maxHp, canvas.width / 2, boss.y - 22);
+    } else {
+      boss.winderAngle += 0.045;
+      if (boss.subPatternTimer >= 360) boss.subPatternTimer = 0;
+      const mode = Math.floor(boss.subPatternTimer / 120);
+
+      if (mode === 0 && boss.shootTimer >= 26) {
+        boss.shootTimer = 0;
+        boss.patternCount++;
+        const originX = cx - 6, originY = boss.y + boss.height;
+        const speeds = (boss.patternCount % 3 === 0)
+          ? [{ vx: -4.2, vy: 6.2 }, { vx: -2.2, vy: 7.0 }, { vx: 0, vy: 7.8 }, { vx: 2.2, vy: 7.0 }, { vx: 4.2, vy: 6.2 }]
+          : [{ vx: -2.8, vy: 6.8 }, { vx: 0, vy: 7.5 }, { vx: 2.8, vy: 6.8 }];
+        for (const s of speeds) {
+          enemyBullets.push({ x: originX, y: originY, width: 12, height: 12, vx: s.vx, vy: s.vy, damage: 2, color: "#ff2a55" });
+        }
+      } else if (mode === 1 && boss.shootTimer >= 6) {
+        boss.shootTimer = 0;
+        for (let i = 0; i < 2; i++) {
+          const angle = boss.winderAngle + i * Math.PI;
+          enemyBullets.push({
+            x: cx - 6, y: cy - 6, width: 10, height: 10,
+            vx: Math.cos(angle) * 5.5, vy: Math.sin(angle) * 5.5 + 1.2,
+            damage: 2, color: i === 0 ? "#ff1744" : "#00e5ff"
+          });
+        }
+      } else if (mode === 2 && boss.shootTimer >= 18) {
+        boss.shootTimer = 0;
+        const angle = Math.atan2((player.y + player.height / 2) - cy, (player.x + player.width / 2) - cx);
+        enemyBullets.push({
+          x: cx - 6, y: cy - 6, width: 14, height: 14,
+          vx: Math.cos(angle) * 8.5, vy: Math.sin(angle) * 8.5,
+          damage: 2, color: "#ffff00"
+        });
+      }
+
+      if (!drawSpriteIfReady(enemySprites.finalBoss, boss.x, boss.y, boss.width, boss.height)) {
+        drawEnemyIllustration(boss);
+      }
+
+      const barWidth = 170, barX = (canvas.width - barWidth) / 2;
+      ctx.fillStyle = "#333";
+      ctx.fillRect(barX, boss.y - 24, barWidth, 8);
+      ctx.fillStyle = "#ff4466";
+      ctx.fillRect(barX, boss.y - 24, barWidth * Math.max(0, boss.hp / boss.maxHp), 8);
+
+      const modeNames = ["NORMAL BARRAGE", "DOUBLE WINDER", "SNIPER RUSH"];
+      ctx.fillStyle = "#ff7799";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(boss.name + " [" + modeNames[mode] + "]  HP: " + Math.max(0, boss.hp) + " / " + boss.maxHp, canvas.width / 2, boss.y - 30);
+    }
+
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      if (isColliding(bullets[j], boss)) {
+        boss.hp -= bullets[j].damage;
+        bullets.splice(j, 1);
+
+        if (boss.type === "mid") {
+          score += 30;
+          if (boss.hp <= 0) {
+            spawnExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, "mid", 2.1);
+            score += 1000;
+            boss = null;
+            enemyBullets = [];
+            clearStickInput();
+            generateChoices();
+            gameState = "choosing";
+            return;
+          }
+        } else if (boss.type === "final") {
+          score += 50;
+          if (boss.hp <= 0) {
+            spawnExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, "final", 2.8);
+            score += 3000;
+            boss = null;
+            enemyBullets = [];
+            triggerVictory();
+            return;
+          }
+        }
+      }
+    }
+
+    if (boss && !isPlayerProtected() && isColliding(getPlayerHitbox(), boss)) {
+      damagePlayer(boss.type === "final" ? 2 : 1);
+    }
+  }
+
+  // 各種画面描画
+  function drawDebugOverlay() {
+    if (!isDebugMode) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 215, 0, 0.16)";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 1;
+    ctx.fillRect(canvas.width / 2 - 52, 4, 104, 16);
+    ctx.strokeRect(canvas.width / 2 - 52, 4, 104, 16);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("DEBUG MODE", canvas.width / 2, 15);
+
+    if (gameState === "playing") {
+      for (const btn of getDebugButtonRects()) {
+        const activeGod = btn.id === "god" && isGodMode;
+        ctx.fillStyle = activeGod ? "#3a2e08" : "rgba(15, 25, 40, 0.9)";
+        ctx.strokeStyle = activeGod ? "#ffd700" : "#00ffcc";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(btn.x, btn.y, btn.width, btn.height);
+        ctx.strokeRect(btn.x, btn.y, btn.width, btn.height);
+
+        ctx.fillStyle = activeGod ? "#ffd700" : "#ffffff";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(btn.label, btn.x + btn.width / 2, btn.y + 17);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawEncyclopediaScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("敵 ＆ アイテム図鑑", canvas.width / 2, 44);
+
+    const tabs = getEncyclopediaTabRects();
+    const isEnemyTab = encyclopediaTab === "enemies";
+
+    ctx.fillStyle = isEnemyTab ? "#00ffcc" : "#162232";
+    ctx.strokeStyle = "#00ffcc";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(tabs.enemies.x, tabs.enemies.y, tabs.enemies.width, tabs.enemies.height);
+    ctx.strokeRect(tabs.enemies.x, tabs.enemies.y, tabs.enemies.width, tabs.enemies.height);
+    ctx.fillStyle = isEnemyTab ? "#05050a" : "#80ffea";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("敵キャラクター", tabs.enemies.x + tabs.enemies.width / 2, tabs.enemies.y + 22);
+
+    ctx.fillStyle = !isEnemyTab ? "#ffd700" : "#162232";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(tabs.items.x, tabs.items.y, tabs.items.width, tabs.items.height);
+    ctx.strokeRect(tabs.items.x, tabs.items.y, tabs.items.width, tabs.items.height);
+    ctx.fillStyle = !isEnemyTab ? "#05050a" : "#ffe57f";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("アイテム", tabs.items.x + tabs.items.width / 2, tabs.items.y + 22);
+
+    const nav = getEncyclopediaPageRects();
+
+    if (isEnemyTab) {
+      const perPage = 4;
+      const totalPages = Math.ceil(ENCYCLOPEDIA_ENEMIES.length / perPage);
+      const list = ENCYCLOPEDIA_ENEMIES.slice(encyclopediaPage * perPage, (encyclopediaPage + 1) * perPage);
+
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        const cardX = 20, cardY = 112 + i * 80, cardW = canvas.width - 40, cardH = 72;
+
+        ctx.fillStyle = "#121b2b";
+        ctx.strokeStyle = (entry.type === "midBoss" || entry.type === "finalBoss") ? "#ff77aa" : "#2a4a66";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+        ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+        const iconSize = entry.type === "finalBoss" ? 48 : 42;
+        drawEnemyIllustration({
+          type: entry.type,
+          x: cardX + 10 + (48 - iconSize) / 2,
+          y: cardY + (cardH - iconSize) / 2,
+          width: iconSize,
+          height: iconSize
+        });
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = (entry.type === "midBoss" || entry.type === "finalBoss") ? "#ff88bb" : "#ffd700";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText(entry.name, cardX + 68, cardY + 23);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#80ffea";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(entry.waveText, cardX + cardW - 10, cardY + 23);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#e0e8f0";
+        ctx.font = "11.5px sans-serif";
+        ctx.fillText(entry.moveText, cardX + 68, cardY + 48);
+      }
+
+      if (encyclopediaPage > 0) {
+        ctx.fillStyle = "#162232";
+        ctx.strokeStyle = "#00ffcc";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(nav.prev.x, nav.prev.y, nav.prev.width, nav.prev.height);
+        ctx.strokeRect(nav.prev.x, nav.prev.y, nav.prev.width, nav.prev.height);
+        ctx.fillStyle = "#00ffcc";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("◀ 前のページ", nav.prev.x + nav.prev.width / 2, nav.prev.y + 20);
+      }
+
+      ctx.fillStyle = "#cccccc";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText((encyclopediaPage + 1) + " / " + totalPages, canvas.width / 2, nav.prev.y + 20);
+
+      if (encyclopediaPage < totalPages - 1) {
+        ctx.fillStyle = "#162232";
+        ctx.strokeStyle = "#00ffcc";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(nav.next.x, nav.next.y, nav.next.width, nav.next.height);
+        ctx.strokeRect(nav.next.x, nav.next.y, nav.next.width, nav.next.height);
+        ctx.fillStyle = "#00ffcc";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("次のページ ▶", nav.next.x + nav.next.width / 2, nav.next.y + 20);
+      }
+    } else {
+      for (let i = 0; i < ENCYCLOPEDIA_ITEMS.length; i++) {
+        const entry = ENCYCLOPEDIA_ITEMS[i];
+        const cardX = 20, cardY = 122 + i * 98, cardW = canvas.width - 40, cardH = 86;
+
+        ctx.fillStyle = "#121b2b";
+        ctx.strokeStyle = entry.type === "heart" ? "#ff80ab" : (entry.type === "barrier" ? "#00e5ff" : "#ffd740");
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+        ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+        drawItemIconAt(entry.type, cardX + 34, cardY + cardH / 2, 16);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText(entry.name, cardX + 68, cardY + 26);
+
+        ctx.fillStyle = "#80ffea";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(entry.usageText, cardX + 68, cardY + 46);
+
+        ctx.fillStyle = "#e0e8f0";
+        ctx.font = "11.5px sans-serif";
+        ctx.fillText(entry.descText, cardX + 68, cardY + 67);
+      }
+    }
+
+    ctx.fillStyle = "#162032";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 2;
+    ctx.fillRect(nav.back.x, nav.back.y, nav.back.width, nav.back.height);
+    ctx.strokeRect(nav.back.x, nav.back.y, nav.back.width, nav.back.height);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("タイトルに戻る", nav.back.x + nav.back.width / 2, nav.back.y + 24);
+
+    drawDebugOverlay();
+  }
+
+  function drawWaveSelectScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.80)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("WAVE SELECT", canvas.width / 2, 66);
+
+    ctx.fillStyle = "#cccccc";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("移動したいWAVEをタップしてください", canvas.width / 2, 92);
+
+    for (const r of getWaveSelectRects()) {
+      const isBossWave = r.wave === 5 || r.wave === 10;
+      const isCurrent = r.wave === wave;
+      ctx.fillStyle = isBossWave ? "#2a1638" : "#162232";
+      ctx.strokeStyle = isCurrent ? "#ffd700" : (isBossWave ? "#ff77aa" : "#00ffcc");
+      ctx.lineWidth = isCurrent ? 2.5 : 1.5;
+      ctx.fillRect(r.x, r.y, r.width, r.height);
+      ctx.strokeRect(r.x, r.y, r.width, r.height);
+
+      ctx.fillStyle = isCurrent ? "#ffd700" : (isBossWave ? "#ff99bb" : "#ffffff");
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(r.label, r.x + r.width / 2, r.y + 26);
+    }
+
+    drawDebugOverlay();
+  }
+
+  function drawHudAndPauseButton() {
+    ctx.fillStyle = "white";
+    ctx.font = "bold 15px sans-serif";
+    ctx.textAlign = "left";
+    if (wave === 5) {
+      ctx.fillStyle = "#c77dff";
+      ctx.fillText("WAVE 5 - MID-BOSS", 12, 24);
+      ctx.fillStyle = "white";
+    } else if (wave === 10) {
+      ctx.fillStyle = "#ff5577";
+      ctx.fillText("WAVE 10 - FINAL BOSS", 12, 24);
+      ctx.fillStyle = "white";
+    } else {
+      ctx.fillText("WAVE " + wave + " (" + killsInWave + "/" + killsToNextWave + ")", 12, 24);
+    }
+    ctx.fillText("SCORE: " + score, 12, 44);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = isGodMode ? "#ffd700" : "#ff6688";
+    ctx.fillText(
+      isGodMode ? "HP: ∞ (GOD)" : "HP: " + "♥".repeat(player.hp) + "♡".repeat(Math.max(0, player.maxHp - player.hp)),
+      canvas.width - 12,
+      24
+    );
+
+    const pauseBtn = getPauseButtonRect();
+    ctx.fillStyle = "#162232";
+    ctx.strokeStyle = "#00ffcc";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(pauseBtn.x, pauseBtn.y, pauseBtn.width, pauseBtn.height);
+    ctx.strokeRect(pauseBtn.x, pauseBtn.y, pauseBtn.width, pauseBtn.height);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("|| 一時停止", pauseBtn.x + pauseBtn.width / 2, pauseBtn.y + 16);
+
+    const barrierBtn = getBarrierButtonRect();
+    const isBarrierActive = player.barrierTimer > 0;
+    const hasBarrier = player.barriers > 0;
+    ctx.save();
+    ctx.fillStyle = isBarrierActive ? "rgba(0, 75, 95, 0.92)" : (hasBarrier ? "rgba(8, 34, 48, 0.9)" : "rgba(20, 24, 32, 0.72)");
+    ctx.strokeStyle = isBarrierActive ? "#84ffff" : (hasBarrier ? "#00e5ff" : "#556677");
+    ctx.lineWidth = 2;
+    ctx.fillRect(barrierBtn.x, barrierBtn.y, barrierBtn.width, barrierBtn.height);
+    ctx.strokeRect(barrierBtn.x, barrierBtn.y, barrierBtn.width, barrierBtn.height);
+
+    ctx.fillStyle = isBarrierActive ? "#ffffff" : (hasBarrier ? "#84ffff" : "#778899");
+    ctx.font = "bold 11.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(isBarrierActive ? "SHIELD " + Math.ceil(player.barrierTimer / 60) + "s" : "BARRIER x" + player.barriers, barrierBtn.x + barrierBtn.width / 2, barrierBtn.y + 21);
+    ctx.restore();
+
+    const bombBtn = getBombButtonRect();
+    const hasBomb = player.bombs > 0;
+    ctx.save();
+    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)");
+    ctx.strokeStyle = hasBomb ? "#ff9100" : "#556677";
+    ctx.lineWidth = 2;
+    ctx.fillRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height);
+    ctx.strokeRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height);
+
+    ctx.fillStyle = hasBomb ? "#ffd740" : "#778899";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("BOMB x" + player.bombs, bombBtn.x + bombBtn.width / 2, bombBtn.y + 21);
+    ctx.restore();
+
+    drawDebugOverlay();
+  }
+
+  function drawPausedScreen() {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.84)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", canvas.width / 2, 160);
+
+    ctx.fillStyle = "#cccccc";
+    ctx.font = "14px sans-serif";
+    ctx.fillText("WAVE " + wave + "  |  SCORE: " + score, canvas.width / 2, 190);
+
+    const resumeBtn = getResumeButtonRect();
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillRect(resumeBtn.x, resumeBtn.y, resumeBtn.width, resumeBtn.height);
+    ctx.fillStyle = "#05050a";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("ゲームに戻る", canvas.width / 2, resumeBtn.y + 27);
+
+    const retryBtn = getPauseRetryButtonRect();
+    ctx.fillStyle = "#102826";
+    ctx.strokeStyle = "#80ffea";
+    ctx.lineWidth = 2;
+    ctx.fillRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height);
+    ctx.strokeRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height);
+    ctx.fillStyle = "#80ffea";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("リトライ（最初から）", canvas.width / 2, retryBtn.y + 27);
+
+    const muteBtn = getPauseMuteButtonRect();
+    ctx.fillStyle = isMuted ? "#261829" : "#12242b";
+    ctx.strokeStyle = isMuted ? "#ff7799" : "#00ffcc";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.strokeRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.fillStyle = isMuted ? "#ff88a8" : "#80ffea";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText(isMuted ? "BGM: オフ（タップでオン）" : "BGM: オン（タップでオフ）", canvas.width / 2, muteBtn.y + 26);
+
+    const menuBtn = getPauseMenuButtonRect();
+    ctx.fillStyle = "#162032";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 2;
+    ctx.fillRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height);
+    ctx.strokeRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("メニューに戻る", canvas.width / 2, menuBtn.y + 27);
+  }
+
+  function drawMenuScreen() {
+    updateAndDrawStarfield(true, 0.45);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ROGUELIKE", canvas.width / 2, 92);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("SHOOTING", canvas.width / 2, 126);
+
+    ctx.fillStyle = "#111927";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 2;
+    ctx.fillRect(55, 160, canvas.width - 110, 74);
+    ctx.strokeRect(55, 160, canvas.width - 110, 74);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("HIGH SCORE", canvas.width / 2, 186);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(String(highScore), canvas.width / 2, 218);
+
+    const startBtn = getStartButtonRect();
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillRect(startBtn.x, startBtn.y, startBtn.width, startBtn.height);
+    ctx.fillStyle = "#05050a";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("ゲームスタート", canvas.width / 2, startBtn.y + 30);
+
+    const zukanBtn = getEncyclopediaButtonRect();
+    ctx.fillStyle = "#132238";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(zukanBtn.x, zukanBtn.y, zukanBtn.width, zukanBtn.height);
+    ctx.strokeRect(zukanBtn.x, zukanBtn.y, zukanBtn.width, zukanBtn.height);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("図鑑（敵・アイテム）", canvas.width / 2, zukanBtn.y + 24);
+
+    const muteBtn = getMuteButtonRect();
+    ctx.fillStyle = isMuted ? "#261829" : "#12242b";
+    ctx.strokeStyle = isMuted ? "#ff7799" : "#00ffcc";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.strokeRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.fillStyle = isMuted ? "#ff88a8" : "#80ffea";
+    ctx.font = "bold 12.5px sans-serif";
+    ctx.fillText(isMuted ? "BGM: ミュート中（タップで再生）" : "BGM: 再生中（タップで消音）", canvas.width / 2, muteBtn.y + 23);
+
+    if (confirmReset) {
+      ctx.fillStyle = "#ff8899";
+      ctx.font = "bold 12.5px sans-serif";
+      ctx.fillText("ハイスコアを 0 にリセットしますか？", canvas.width / 2, 396);
+
+      const yesBtn = getConfirmYesButtonRect();
+      ctx.fillStyle = "#3a1420";
+      ctx.strokeStyle = "#ff5577";
+      ctx.lineWidth = 2;
+      ctx.fillRect(yesBtn.x, yesBtn.y, yesBtn.width, yesBtn.height);
+      ctx.strokeRect(yesBtn.x, yesBtn.y, yesBtn.width, yesBtn.height);
+      ctx.fillStyle = "#ff7799";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("リセットする", yesBtn.x + yesBtn.width / 2, yesBtn.y + 24);
+
+      const noBtn = getConfirmNoButtonRect();
+      ctx.fillStyle = "#162032";
+      ctx.strokeStyle = "#8899aa";
+      ctx.lineWidth = 2;
+      ctx.fillRect(noBtn.x, noBtn.y, noBtn.width, noBtn.height);
+      ctx.strokeRect(noBtn.x, noBtn.y, noBtn.width, noBtn.height);
+      ctx.fillStyle = "#e0e8f0";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("キャンセル", noBtn.x + noBtn.width / 2, noBtn.y + 24);
+    } else {
+      const resetBtn = getResetButtonRect();
+      ctx.fillStyle = "#1a1423";
+      ctx.strokeStyle = "#ff6688";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(resetBtn.x, resetBtn.y, resetBtn.width, resetBtn.height);
+      ctx.strokeRect(resetBtn.x, resetBtn.y, resetBtn.width, resetBtn.height);
+      ctx.fillStyle = "#ff88a2";
+      ctx.font = "bold 13.5px sans-serif";
+      ctx.fillText("スコアをリセット", canvas.width / 2, resetBtn.y + 23);
+    }
+
+    ctx.fillStyle = "#8899aa";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("WAVE 10 ラスボス撃破でクリア", canvas.width / 2, 466);
+
+    drawDebugOverlay();
+  }
+
+  function drawBackToMenuButton(borderColor, textColor) {
+    const btn = getBackToMenuButtonRect();
+    ctx.fillStyle = "#162032";
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 2;
+    ctx.fillRect(btn.x, btn.y, btn.width, btn.height);
+    ctx.strokeRect(btn.x, btn.y, btn.width, btn.height);
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("メニューに戻る", canvas.width / 2, btn.y + 28);
+  }
+
+  function drawGameOverRetryButton() {
+    const btn = getGameOverRetryButtonRect();
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillRect(btn.x, btn.y, btn.width, btn.height);
+    ctx.fillStyle = "#05050a";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("リトライ", canvas.width / 2, btn.y + 28);
+  }
+
+  function drawChoosingScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("WAVE " + wave + " クリア！", canvas.width / 2, 65);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("強化カードを1つ選んでください", canvas.width / 2, 95);
+
+    for (const r of getCardRects()) {
+      const isRare = r.choice.rarity === "rare";
+      const displayInfo = getCardDisplayInfo(r.choice);
+      const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" };
+      const titleColor = starColors[displayInfo.starsCount] || "#ffd700";
+
+      ctx.fillStyle = isRare ? "#2a1638" : (displayInfo.starsCount === 3 ? "#221636" : "#1a2234");
+      ctx.strokeStyle = isRare ? "#ff66ff" : (displayInfo.starsCount === 3 ? "#ff77ff" : (displayInfo.starsCount === 2 ? "#00e5ff" : "#00ffcc"));
+      ctx.lineWidth = (isRare || displayInfo.starsCount === 3) ? 2.5 : 2;
+      ctx.fillRect(r.x, r.y, r.width, r.height);
+      ctx.strokeRect(r.x, r.y, r.width, r.height);
+
+      ctx.fillStyle = titleColor;
+      ctx.font = "bold 17px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(displayInfo.title, r.x + 16, r.y + 32);
+
+      ctx.fillStyle = "#e0e0e0";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(displayInfo.desc, r.x + 16, r.y + 60);
+    }
+
+    drawDebugOverlay();
+  }
+
+  function drawGameOverScreen() {
+    updateAndDrawStarfield(true, 0.25);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.74)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#ff4444";
+    ctx.font = "bold 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 78);
+
+    ctx.fillStyle = "white";
+    ctx.font = "18px sans-serif";
+    ctx.fillText("到達 WAVE: " + wave, canvas.width / 2, canvas.height / 2 - 34);
+    ctx.fillText("SCORE: " + score, canvas.width / 2, canvas.height / 2 - 4);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("HIGH SCORE: " + highScore, canvas.width / 2, canvas.height / 2 + 28);
+
+    drawGameOverRetryButton();
+    drawBackToMenuButton("#00ffcc", "#00ffcc");
+    drawDebugOverlay();
+  }
+
+  function drawVictoryScreen() {
+    updateAndDrawStarfield(true, 0.6);
+    ctx.fillStyle = "rgba(0, 10, 20, 0.76)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME CLEAR!", canvas.width / 2, canvas.height / 2 - 68);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("Ω-OVERLORD 撃破おめでとう！", canvas.width / 2, canvas.height / 2 - 32);
+
+    ctx.fillStyle = "white";
+    ctx.font = "18px sans-serif";
+    ctx.fillText("FINAL SCORE: " + score, canvas.width / 2, canvas.height / 2 + 6);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("HIGH SCORE: " + highScore, canvas.width / 2, canvas.height / 2 + 38);
+
+    drawBackToMenuButton("#ffd700", "#ffd700");
+    drawDebugOverlay();
+  }
+
+  function drawPlayingScene() {
+    updateAndDrawStarfield(false);
+    drawPet();
+    drawPlayerIllustration();
+
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      ctx.fillStyle = b.homing ? "#80ffea" : (b.fromPet ? "#ff80ab" : "#ffff00");
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+    }
+    for (let i = 0; i < items.length; i++) drawItem(items[i]);
+
+    if (wave === 5 || wave === 10) {
+      if (boss) drawEnemyIllustration(boss);
+    } else {
+      for (let i = 0; i < enemies.length; i++) drawEnemyIllustration(enemies[i]);
+    }
+
+    for (let i = 0; i < enemyBullets.length; i++) {
+      const eb = enemyBullets[i];
+      ctx.fillStyle = eb.color || "#ff55aa";
+      ctx.fillRect(eb.x, eb.y, eb.width, eb.height);
+    }
+
+    updateAndDrawEffects(false);
+    drawHudAndPauseButton();
+  }
+
+  // メインループ
+  function loop() {
+    try {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (gameState === "menu") {
+        drawMenuScreen();
+      } else if (gameState === "encyclopedia") {
+        drawEncyclopediaScreen();
+      } else if (gameState === "paused") {
+        drawPlayingScene();
+        drawPausedScreen();
+      } else if (gameState === "waveSelect") {
+        drawWaveSelectScreen();
+      } else if (gameState === "playing") {
+        frameCount++;
+        if (player.invincibleTimer > 0) player.invincibleTimer--;
+        if (player.barrierTimer > 0) player.barrierTimer--;
+        if (bombFlashTimer > 0) bombFlashTimer--;
+
+        updateAndDrawStarfield(true, 1.0);
+
+        ctx.save();
+        if (screenShake > 0) {
+          ctx.translate((Math.random() - 0.5) * screenShake * 1.4, (Math.random() - 0.5) * screenShake * 1.4);
+          screenShake = Math.max(0, screenShake - 0.5);
+        }
+
+        updatePlayerMovement();
+        if (frameCount % player.fireInterval === 0) shootBullets();
+        firePetBullets();
+
+        drawPet();
+        drawPlayerIllustration();
+        updateAndDrawPlayerBullets();
+        updateAndDrawItems();
+
+        if (wave === 5 || wave === 10) {
+          updateAndDrawBoss();
+        } else {
+          spawnEnemy();
+          const playerHitbox = getPlayerHitbox();
+          for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            updateAndDrawEnemy(e);
+
+            if (!isPlayerProtected() && isColliding(playerHitbox, e)) {
+              spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, e.type, e.type === "tank" ? 1.3 : 1.0);
+              enemies.splice(i, 1);
+              if (damagePlayer(1)) break;
+              continue;
+            }
+
+            let destroyed = false;
+            for (let j = bullets.length - 1; j >= 0; j--) {
+              if (isColliding(bullets[j], e)) {
+                e.hp -= bullets[j].damage;
+                bullets.splice(j, 1);
+                if (e.hp <= 0) {
+                  spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, e.type, e.type === "tank" ? 1.35 : 1.0);
+                  maybeDropItemFromEnemy(e);
+                  enemies.splice(i, 1);
+                  score += e.scoreValue;
+                  killsInWave++;
+                  destroyed = true;
+                }
+                break;
+              }
+            }
+            if (destroyed) {
+              if (killsInWave >= killsToNextWave) {
+                clearStickInput();
+                generateChoices();
+                gameState = "choosing";
+                break;
+              }
+              continue;
+            }
+
+            if (e.y > canvas.height) enemies.splice(i, 1);
+          }
+        }
+
+        const playerHitboxForBullets = getPlayerHitbox();
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const eb = enemyBullets[i];
+          eb.x += eb.vx;
+          eb.y += eb.vy;
+          ctx.fillStyle = eb.color || "#ff55aa";
+          ctx.fillRect(eb.x, eb.y, eb.width, eb.height);
+
+          if (!isPlayerProtected() && isColliding(playerHitboxForBullets, eb)) {
+            const hitDamage = eb.damage || 1;
+            enemyBullets.splice(i, 1);
+            if (damagePlayer(hitDamage)) break;
+            continue;
+          }
+
+          if (eb.y > canvas.height + 20 || eb.x < -20 || eb.x > canvas.width + 20) {
+            enemyBullets.splice(i, 1);
+          }
+        }
+
+        updateAndDrawEffects(true);
+        ctx.restore();
+
+        if (bombFlashTimer > 0) {
+          ctx.save();
+          ctx.fillStyle = "rgba(255, 245, 200, " + (bombFlashTimer / 18) * 0.45 + ")";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+
+        drawHudAndPauseButton();
+      } else if (gameState === "choosing") {
+        drawChoosingScreen();
+      } else if (gameState === "gameover") {
+        drawGameOverScreen();
+      } else if (gameState === "victory") {
+        drawVictoryScreen();
+      }
+    } catch (err) {
+      ctx.fillStyle = "#05050a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#ff6688";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("描画エラー", canvas.width / 2, canvas.height / 2 - 10);
+      ctx.fillStyle = "#cccccc";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(String(err && err.message ? err.message : err), canvas.width / 2, canvas.height / 2 + 14);
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  loop();
+</script>
+</body>
+</html>
