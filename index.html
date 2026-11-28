@@ -878,6 +878,12 @@
     return Math.max(1, Math.min(3, fixedStars || 1));
   }
 
+  function getStarWeight(starsCount) {
+    if (starsCount === 3) return 1;
+    if (starsCount === 2) return 4;
+    return 10;
+  }
+
   const upgradePool = [
     {
       id: "spreadBasic",
@@ -1032,10 +1038,10 @@
   }
 
   function pickWeightedCard(pool) {
-    const totalWeight = pool.reduce((sum, item) => sum + (item.rarity === "rare" ? 1 : 4), 0);
+    const totalWeight = pool.reduce((sum, item) => sum + getStarWeight(item.fixedStars), 0);
     let roll = Math.random() * totalWeight;
     for (const item of pool) {
-      roll -= (item.rarity === "rare" ? 1 : 4);
+      roll -= getStarWeight(item.fixedStars);
       if (roll <= 0) return item;
     }
     return pool[pool.length - 1];
@@ -2206,7 +2212,7 @@
     const bombBtn = getBombButtonRect();
     const hasBomb = player.bombs > 0;
     ctx.save();
-    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)";
+    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)");
     ctx.strokeStyle = hasBomb ? "#ff9100" : "#556677";
     ctx.lineWidth = 2;
     ctx.fillRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height);
