@@ -92,8 +92,7 @@
   let secretTapCount = 0;
   let lastSecretTapTime = 0;
   let debugCardPage = 0;
-  let debugSelectedStars = 3;
-  let debugCardFilter = "all"; // "all" | "star1" | "star2" | "star3" | "rare"
+  let debugCardFilter = "all"; // "all" | "star1" | "star2" | "star3"
 
   function getTargetBgm() {
     return (gameState === "menu" || gameState === "encyclopedia") ? menuBgm : gameBgm;
@@ -782,15 +781,14 @@
     { id: "bulletSize", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ビッグバレット", applyWithStars: () => { player.bulletWidth = Math.min(24, player.bulletWidth + 3); player.bulletHeight = Math.min(34, player.bulletHeight + 4); }, getDesc: () => "弾のサイズUP" },
     { id: "homing", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ホーミング弾", applyWithStars: () => { player.homingLevel = Math.min(3, player.homingLevel + 1); }, getDesc: () => getHomingInterval(Math.min(3, player.homingLevel + 1)) + "発に1回、追尾弾が発射される" },
     { id: "pet", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ペット召喚", applyWithStars: () => { player.petCount = Math.min(MAX_PETS, player.petCount + 1); }, getDesc: () => "ペット追加（最大" + MAX_PETS + "匹 / 現在" + Math.min(MAX_PETS, player.petCount + 1) + "匹・被弾1回肩代わり）" },
-    { id: "miniBomb", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ミニ爆弾", applyWithStars: () => { player.miniBombChance = player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, Number((player.miniBombChance + 0.10).toFixed(2))); }, getDesc: () => "確率で丸いミニ爆弾発射＆周囲小爆発（" + Math.round((player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, player.miniBombChance + 0.10)) * 100) + "%）" },
-    { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); player.bulletWidth = Math.min(24, player.bulletWidth + 5); player.bulletHeight = Math.min(34, player.bulletHeight + 6); }, getDesc: () => "移動速度UP＆巨大弾化" }
+    { id: "miniBomb", minWave: 6, fixedStars: 3, rarity: "star3", baseTitle: "ミニ爆弾", applyWithStars: () => { player.miniBombChance = player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, Number((player.miniBombChance + 0.10).toFixed(2))); }, getDesc: () => "確率で丸いミニ爆弾発射＆周囲小爆発（" + Math.round((player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, player.miniBombChance + 0.10)) * 100) + "%）" },
+    { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "star3", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); player.bulletWidth = Math.min(24, player.bulletWidth + 5); player.bulletHeight = Math.min(34, player.bulletHeight + 6); }, getDesc: () => "移動速度UP＆巨大弾化" }
   ];
 
   function getFilteredDebugCards() {
-    if (debugCardFilter === "rare") return upgradePool.filter((u) => u.rarity === "rare");
-    if (debugCardFilter === "star1") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 1);
-    if (debugCardFilter === "star2") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 2);
-    if (debugCardFilter === "star3") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 3);
+    if (debugCardFilter === "star1") return upgradePool.filter((u) => (u.fixedStars || 1) === 1);
+    if (debugCardFilter === "star2") return upgradePool.filter((u) => (u.fixedStars || 1) === 2);
+    if (debugCardFilter === "star3") return upgradePool.filter((u) => (u.fixedStars || 1) === 3);
     return upgradePool;
   }
 
@@ -842,23 +840,17 @@
     return { x: (canvas.width - 280) / 2, y: 416, width: 280, height: 34 };
   }
 
-  const DEBUG_CARDS_PER_PAGE = 4;
+  const DEBUG_CARDS_PER_PAGE = 5;
 
   function getDebugCategoryTabRects() {
     const tabs = [
       { id: "all", label: "ALL" },
       { id: "star1", label: "★1" },
       { id: "star2", label: "★2" },
-      { id: "star3", label: "★3" },
-      { id: "rare", label: "RARE" }
+      { id: "star3", label: "★3" }
     ];
-    const gap = 5, totalW = canvas.width - 24, btnW = Math.floor((totalW - gap * (tabs.length - 1)) / tabs.length), btnH = 25, startX = 12, y = 70;
+    const gap = 8, totalW = canvas.width - 32, btnW = Math.floor((totalW - gap * (tabs.length - 1)) / tabs.length), btnH = 28, startX = 16, y = 74;
     return tabs.map((t, idx) => ({ id: t.id, label: t.label, x: startX + idx * (btnW + gap), y, width: btnW, height: btnH }));
-  }
-
-  function getDebugCardStarRects() {
-    const btnW = 72, btnH = 22, gap = 8, startX = (canvas.width - (btnW * 3 + gap * 2)) / 2, y = 100;
-    return [1, 2, 3].map((s, idx) => ({ stars: s, x: startX + idx * (btnW + gap), y, width: btnW, height: btnH }));
   }
 
   function getDebugCardListRects() {
@@ -866,7 +858,7 @@
     const totalPages = Math.max(1, Math.ceil(filtered.length / DEBUG_CARDS_PER_PAGE));
     const safePage = Math.max(0, Math.min(totalPages - 1, debugCardPage));
     const list = filtered.slice(safePage * DEBUG_CARDS_PER_PAGE, (safePage + 1) * DEBUG_CARDS_PER_PAGE);
-    const cardW = 316, cardH = 66, gap = 8, startX = (canvas.width - cardW) / 2, startY = 128;
+    const cardW = 316, cardH = 60, gap = 8, startX = (canvas.width - cardW) / 2, startY = 114;
     return list.map((card, idx) => ({ card, x: startX, y: startY + idx * (cardH + gap), width: cardW, height: cardH }));
   }
 
@@ -954,7 +946,7 @@
   function resetGameStats() {
     clearStickInput(); clearKeyInput();
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; shotSequenceCount = 0; bombFlashTimer = 0;
-    debugCardPage = 0; debugSelectedStars = 3; debugCardFilter = "all";
+    debugCardPage = 0; debugCardFilter = "all";
     boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
     player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
@@ -1045,12 +1037,10 @@
           return;
         }
       }
-      for (const sr of getDebugCardStarRects()) {
-        if (isPointInRect(x, y, sr)) { debugSelectedStars = sr.stars; return; }
-      }
       for (const item of getDebugCardListRects()) {
         if (isPointInRect(x, y, item)) {
-          item.card.applyWithStars(debugSelectedStars);
+          const stars = item.card.fixedStars || 1;
+          item.card.applyWithStars(stars);
           enterWave(wave + 1);
           return;
         }
@@ -1596,63 +1586,52 @@
     updateAndDrawStarfield(true, 0.35);
     ctx.fillStyle = "rgba(0, 0, 0, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffd700"; ctx.font = "bold 19px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("DEBUG：全強化カード選択", canvas.width / 2, 38);
-    ctx.fillStyle = "#cccccc"; ctx.font = "11px sans-serif";
-    ctx.fillText("区分タブで絞り込み＆適用する★ランクを選択", canvas.width / 2, 56);
+    ctx.fillText("DEBUG：全強化カード選択", canvas.width / 2, 40);
+    ctx.fillStyle = "#cccccc"; ctx.font = "11.5px sans-serif";
+    ctx.fillText("星ランクを選んでカードをタップすると即適用", canvas.width / 2, 60);
 
     for (const tab of getDebugCategoryTabRects()) {
       const active = debugCardFilter === tab.id;
-      const isRareTab = tab.id === "rare";
-      ctx.fillStyle = active ? (isRareTab ? "#ff66ff" : "#00ffcc") : (isRareTab ? "#2a1638" : "#162232");
-      ctx.strokeStyle = isRareTab ? "#ff66ff" : "#00ffcc";
+      const isStar3Tab = tab.id === "star3";
+      ctx.fillStyle = active ? (isStar3Tab ? "#ff77ff" : "#00ffcc") : "#162232";
+      ctx.strokeStyle = isStar3Tab ? "#ff77ff" : "#00ffcc";
       ctx.lineWidth = 1.5;
       ctx.fillRect(tab.x, tab.y, tab.width, tab.height);
       ctx.strokeRect(tab.x, tab.y, tab.width, tab.height);
-      ctx.fillStyle = active ? "#05050a" : (isRareTab ? "#ff99ff" : "#80ffea");
-      ctx.font = "bold 11px sans-serif";
+      ctx.fillStyle = active ? "#05050a" : (isStar3Tab ? "#ff99ff" : "#80ffea");
+      ctx.font = "bold 12px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(tab.label, tab.x + tab.width / 2, tab.y + 17);
-    }
-
-    for (const sr of getDebugCardStarRects()) {
-      const active = debugSelectedStars === sr.stars;
-      ctx.fillStyle = active ? "#ffd700" : "#162232";
-      ctx.strokeStyle = "#ffd700";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(sr.x, sr.y, sr.width, sr.height);
-      ctx.strokeRect(sr.x, sr.y, sr.width, sr.height);
-      ctx.fillStyle = active ? "#05050a" : "#ffd700";
-      ctx.font = "bold 11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("付与:" + getStarLabel(sr.stars), sr.x + sr.width / 2, sr.y + 15);
+      ctx.fillText(tab.label, tab.x + tab.width / 2, tab.y + 18);
     }
 
     const filtered = getFilteredDebugCards();
     const items = getDebugCardListRects();
     for (const item of items) {
       const card = item.card;
-      const isRare = card.rarity === "rare";
-      const baseStarLabel = isRare ? "RARE(★" + (card.fixedStars || 3) + ")" : "★" + (card.fixedStars || 1);
-      ctx.fillStyle = isRare ? "#2a1638" : "#121b2b";
-      ctx.strokeStyle = isRare ? "#ff66ff" : "#00ffcc";
+      const stars = card.fixedStars || 1;
+      const isStar3 = stars === 3;
+      const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" };
+
+      ctx.fillStyle = isStar3 ? "#231636" : "#121b2b";
+      ctx.strokeStyle = isStar3 ? "#ff77ff" : (stars === 2 ? "#00e5ff" : "#00ffcc");
       ctx.lineWidth = 1.5;
       ctx.fillRect(item.x, item.y, item.width, item.height);
       ctx.strokeRect(item.x, item.y, item.width, item.height);
 
       ctx.textAlign = "left";
-      ctx.fillStyle = isRare ? "#ff99ff" : "#ffd700";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(getStarLabel(debugSelectedStars) + " " + card.baseTitle, item.x + 12, item.y + 22);
+      ctx.fillStyle = starColors[stars] || "#ffd700";
+      ctx.font = "bold 13.5px sans-serif";
+      ctx.fillText(getStarLabel(stars) + " " + card.baseTitle, item.x + 12, item.y + 21);
 
       ctx.textAlign = "right";
-      ctx.fillStyle = isRare ? "#ff77ff" : "#80ffea";
+      ctx.fillStyle = "#9fb3c8";
       ctx.font = "bold 10.5px sans-serif";
-      ctx.fillText(baseStarLabel + " / W" + (card.minWave || 1) + "+", item.x + item.width - 12, item.y + 22);
+      ctx.fillText("WAVE " + (card.minWave || 1) + "〜", item.x + item.width - 12, item.y + 21);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#e0e8f0";
       ctx.font = "11px sans-serif";
-      ctx.fillText(card.getDesc(debugSelectedStars), item.x + 12, item.y + 46);
+      ctx.fillText(card.getDesc(stars), item.x + 12, item.y + 43);
     }
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / DEBUG_CARDS_PER_PAGE));
@@ -1773,7 +1752,7 @@
 
     const bombBtn = getBombButtonRect(), hasBomb = player.bombs > 0;
     ctx.save();
-    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)";
+    ctx.fillStyle = hasBomb ? "rgba(42, 26, 8, 0.9)" : "rgba(20, 24, 32, 0.72)");
     ctx.strokeStyle = hasBomb ? "#ff9100" : "#556677"; ctx.lineWidth = 2;
     ctx.fillRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height); ctx.strokeRect(bombBtn.x, bombBtn.y, bombBtn.width, bombBtn.height);
     ctx.fillStyle = hasBomb ? "#ffd740" : "#778899"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
@@ -1834,11 +1813,12 @@
     ctx.fillStyle = "#fff"; ctx.font = "14px sans-serif"; ctx.fillText("強化カードを1つ選んでください", canvas.width / 2, 88);
 
     for (const r of getCardRects()) {
-      const isRare = r.choice.rarity === "rare", displayInfo = getCardDisplayInfo(r.choice);
+      const displayInfo = getCardDisplayInfo(r.choice);
+      const isStar3 = displayInfo.starsCount === 3;
       const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" }, titleColor = starColors[displayInfo.starsCount] || "#ffd700";
-      ctx.fillStyle = isRare ? "#2a1638" : (displayInfo.starsCount === 3 ? "#221636" : "#1a2234");
-      ctx.strokeStyle = isRare ? "#ff66ff" : (displayInfo.starsCount === 3 ? "#ff77ff" : (displayInfo.starsCount === 2 ? "#00e5ff" : "#00ffcc"));
-      ctx.lineWidth = (isRare || displayInfo.starsCount === 3) ? 2.5 : 2;
+      ctx.fillStyle = isStar3 ? "#221636" : "#1a2234";
+      ctx.strokeStyle = isStar3 ? "#ff77ff" : (displayInfo.starsCount === 2 ? "#00e5ff" : "#00ffcc");
+      ctx.lineWidth = isStar3 ? 2.5 : 2;
       ctx.fillRect(r.x, r.y, r.width, r.height); ctx.strokeRect(r.x, r.y, r.width, r.height);
       ctx.fillStyle = titleColor; ctx.font = "bold 17px sans-serif"; ctx.textAlign = "left"; ctx.fillText(displayInfo.title, r.x + 16, r.y + 32);
       ctx.fillStyle = "#e0e0e0"; ctx.font = "14px sans-serif"; ctx.fillText(displayInfo.desc, r.x + 16, r.y + 60);
