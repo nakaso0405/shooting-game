@@ -273,6 +273,7 @@
     if (type === "item_heart") return ["#ff4081", "#ff80ab", "#ffffff"];
     if (type === "item_barrier") return ["#00e5ff", "#84ffff", "#ffffff"];
     if (type === "item_bomb") return ["#ff9100", "#ffd740", "#ffffff"];
+    if (type === "mini_bomb") return ["#ff6d00", "#ffd600", "#ffea00", "#ffffff"];
     return ["#ff5252", "#ffab40", "#fff59d", "#ffffff"];
   }
 
@@ -364,6 +365,9 @@
     bombs: 0,
     homingLevel: 0,
     petCount: 0,
+    sideShotLevel: 0,
+    pierceChance: 0,
+    miniBombChance: 0,
     fireInterval: 16,
     bulletCount: 1,
     bulletSpeed: 9,
@@ -498,7 +502,21 @@
     if (frameCount % 20 !== 0) return;
     for (let idx = 0; idx < player.petCount; idx++) {
       const pos = getPetPosition(idx);
-      bullets.push({ x: pos.x - 2.5, y: pos.y - 8, width: 5, height: 11, vx: 0, vy: player.bulletSpeed + 1.5, damage: 1, homing: false, fromPet: true });
+      bullets.push({
+        x: pos.x - 2.5,
+        y: pos.y - 8,
+        width: 5,
+        height: 11,
+        vx: 0,
+        vy: player.bulletSpeed + 1.5,
+        damage: 1,
+        homing: false,
+        piercing: false,
+        isMiniBomb: false,
+        fromPet: true,
+        hitEnemies: new Set(),
+        bossHitCooldown: 0
+      });
     }
   }
 
@@ -749,7 +767,9 @@
   function rollCardStarsForFixedRank(fixedStars) { return Math.max(1, Math.min(3, fixedStars || 1)); }
 
   const upgradePool = [
+    { id: "sideShot", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "サイドショット", applyWithStars: () => { player.sideShotLevel = Math.min(4, player.sideShotLevel + 1); }, getDesc: () => "左右横方向にも弾を発射（Lv." + Math.min(4, player.sideShotLevel + 1) + "）" },
     { id: "spreadBasic", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "拡散ショット", applyWithStars: (s) => { player.bulletCount = Math.min(7, player.bulletCount + (s === 3 ? 2 : 1)); }, getDesc: (s) => "弾の同時発射数を +" + (s === 3 ? 2 : 1) },
+    { id: "pierceLaser", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "貫通レーザー", applyWithStars: () => { player.pierceChance = player.pierceChance <= 0 ? 0.10 : Math.min(0.45, Number((player.pierceChance + 0.12).toFixed(2))); }, getDesc: () => "確率で敵を貫通するレーザー弾（" + Math.round((player.pierceChance <= 0 ? 0.10 : Math.min(0.45, player.pierceChance + 0.12)) * 100) + "%）" },
     { id: "spreadPlus", minWave: 6, fixedStars: 3, rarity: "normal", baseTitle: "拡散ショットプラス", applyWithStars: (s) => { player.bulletCount = Math.min(7, player.bulletCount + (s === 3 ? 2 : 2)); }, getDesc: (s) => "弾の同時発射数を +" + (s === 3 ? 2 : 2) },
     { id: "rapid", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "超連射エンジン", applyWithStars: () => { player.fireInterval = Math.max(5, Math.floor(player.fireInterval * 0.78)); }, getDesc: () => "弾の発射間隔を短縮" },
     { id: "power", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "高威力プラズマ", applyWithStars: () => { player.bulletDamage += 1; }, getDesc: () => "弾の攻撃力 +1" },
@@ -759,6 +779,7 @@
     { id: "bulletSize", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ビッグバレット", applyWithStars: () => { player.bulletWidth = Math.min(24, player.bulletWidth + 3); player.bulletHeight = Math.min(34, player.bulletHeight + 4); }, getDesc: () => "弾のサイズUP" },
     { id: "homing", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ホーミング弾", applyWithStars: () => { player.homingLevel = Math.min(3, player.homingLevel + 1); }, getDesc: () => getHomingInterval(Math.min(3, player.homingLevel + 1)) + "発に1回、追尾弾が発射される" },
     { id: "pet", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ペット召喚", applyWithStars: () => { player.petCount = Math.min(MAX_PETS, player.petCount + 1); }, getDesc: () => "ペット追加（最大" + MAX_PETS + "匹 / 現在" + Math.min(MAX_PETS, player.petCount + 1) + "匹・被弾1回肩代わり）" },
+    { id: "miniBomb", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ミニ爆弾", applyWithStars: () => { player.miniBombChance = player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, Number((player.miniBombChance + 0.10).toFixed(2))); }, getDesc: () => "確率で丸いミニ爆弾発射＆周囲小爆発（" + Math.round((player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, player.miniBombChance + 0.10)) * 100) + "%）" },
     { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); player.bulletWidth = Math.min(24, player.bulletWidth + 5); player.bulletHeight = Math.min(34, player.bulletHeight + 6); }, getDesc: () => "移動速度UP＆巨大弾化" }
   ];
 
@@ -782,6 +803,7 @@
       if (u.minWave && wave < u.minWave) return false;
       if (u.id === "homing" && player.homingLevel >= 3) return false;
       if (u.id === "pet" && player.petCount >= MAX_PETS) return false;
+      if (u.id === "sideShot" && player.sideShotLevel >= 4) return false;
       return true;
     });
     const weightsMap = getCurrentStarWeights();
@@ -883,8 +905,10 @@
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; shotSequenceCount = 0; bombFlashTimer = 0;
     boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
-    player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0; player.fireInterval = 16;
-    player.bulletCount = 1; player.bulletSpeed = 9; player.bulletDamage = 1; player.bulletWidth = 6; player.bulletHeight = 14;
+    player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
+    player.sideShotLevel = 0; player.pierceChance = 0; player.miniBombChance = 0;
+    player.fireInterval = 16; player.bulletCount = 1; player.bulletSpeed = 9; player.bulletDamage = 1;
+    player.bulletWidth = 6; player.bulletHeight = 14;
     player.x = canvas.width / 2 - 20; player.y = canvas.height - 75;
     bullets = []; enemies = []; enemyBullets = []; items = [];
   }
@@ -1133,6 +1157,16 @@
 
   function isColliding(a, b) { return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y; }
 
+  function rollShotSpecialType() {
+    if (player.miniBombChance > 0 && Math.random() < player.miniBombChance) {
+      return "miniBomb";
+    }
+    if (player.pierceChance > 0 && Math.random() < player.pierceChance) {
+      return "pierce";
+    }
+    return "normal";
+  }
+
   function shootBullets() {
     shotSequenceCount++;
     const homingInterval = getHomingInterval(player.homingLevel);
@@ -1143,8 +1177,183 @@
     for (let i = 0; i < count; i++) {
       const offsetIndex = i - (count - 1) / 2;
       const angle = offsetIndex * spreadStep * 0.45;
-      bullets.push({ x: centerX, y: player.y, width: player.bulletWidth, height: player.bulletHeight, vx: Math.sin(angle) * player.bulletSpeed, vy: Math.cos(angle) * player.bulletSpeed, damage: player.bulletDamage, homing: isHomingShot, fromPet: false });
+      const specialType = rollShotSpecialType();
+      const isMiniBomb = specialType === "miniBomb";
+      const isPierce = specialType === "pierce";
+      const bw = isPierce ? Math.max(4, Math.min(8, Math.round(player.bulletWidth * 0.7))) : (isMiniBomb ? 12 : player.bulletWidth);
+      const bh = isPierce ? Math.max(22, Math.round(player.bulletHeight * 1.45)) : (isMiniBomb ? 12 : player.bulletHeight);
+
+      bullets.push({
+        x: isMiniBomb ? (player.x + player.width / 2 - bw / 2) : (isPierce ? (player.x + player.width / 2 - bw / 2 + offsetIndex * 8) : centerX),
+        y: player.y,
+        width: bw,
+        height: bh,
+        vx: Math.sin(angle) * player.bulletSpeed,
+        vy: Math.cos(angle) * player.bulletSpeed,
+        damage: isMiniBomb ? player.bulletDamage + 1 : (isPierce ? player.bulletDamage + 1 : player.bulletDamage),
+        homing: !isMiniBomb && isHomingShot,
+        piercing: isPierce,
+        isMiniBomb: isMiniBomb,
+        fromPet: false,
+        hitEnemies: new Set(),
+        bossHitCooldown: 0
+      });
     }
+
+    if (player.sideShotLevel > 0) {
+      const sideSpeed = Math.max(5.5, player.bulletSpeed * 0.85);
+      const sideDamage = Math.max(1, Math.floor(player.bulletDamage * 0.8));
+      const sideSize = player.sideShotLevel >= 3 ? 8 : 6;
+      const midY = player.y + player.height / 2 - sideSize / 2;
+      const dirs = [-1, 1];
+
+      for (const dir of dirs) {
+        bullets.push({
+          x: dir < 0 ? player.x - sideSize : player.x + player.width,
+          y: midY,
+          width: sideSize,
+          height: sideSize,
+          vx: dir * sideSpeed,
+          vy: 0,
+          damage: sideDamage,
+          homing: false,
+          piercing: false,
+          isMiniBomb: false,
+          fromPet: false,
+          hitEnemies: new Set(),
+          bossHitCooldown: 0
+        });
+        if (player.sideShotLevel >= 2) {
+          bullets.push({
+            x: dir < 0 ? player.x - sideSize : player.x + player.width,
+            y: midY - 10,
+            width: sideSize,
+            height: sideSize,
+            vx: dir * sideSpeed,
+            vy: 1.3,
+            damage: sideDamage,
+            homing: false,
+            piercing: false,
+            isMiniBomb: false,
+            fromPet: false,
+            hitEnemies: new Set(),
+            bossHitCooldown: 0
+          });
+        }
+        if (player.sideShotLevel >= 4) {
+          bullets.push({
+            x: dir < 0 ? player.x - sideSize : player.x + player.width,
+            y: midY + 10,
+            width: sideSize,
+            height: sideSize,
+            vx: dir * sideSpeed,
+            vy: -1.3,
+            damage: sideDamage,
+            homing: false,
+            piercing: false,
+            isMiniBomb: false,
+            fromPet: false,
+            hitEnemies: new Set(),
+            bossHitCooldown: 0
+          });
+        }
+      }
+    }
+  }
+
+  function triggerMiniBombAoE(cx, cy, dmg) {
+    const blastRadius = 64;
+    spawnExplosion(cx, cy, "mini_bomb", 1.25);
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const ecx = e.x + e.width / 2;
+      const ecy = e.y + e.height / 2;
+      if (Math.hypot(ecx - cx, ecy - cy) <= blastRadius + Math.max(e.width, e.height) * 0.35) {
+        e.hp -= dmg;
+        if (e.hp <= 0) {
+          spawnExplosion(ecx, ecy, e.type, e.type === "tank" ? 1.35 : 1.0);
+          maybeDropItemFromEnemy(e);
+          enemies.splice(i, 1);
+          score += e.scoreValue;
+          killsInWave++;
+          if (killsInWave >= killsToNextWave && wave !== 5 && wave !== 10) {
+            clearStickInput();
+            generateChoices();
+            gameState = "choosing";
+            return true;
+          }
+        }
+      }
+    }
+
+    if (boss) {
+      const bcx = boss.x + boss.width / 2;
+      const bcy = boss.y + boss.height / 2;
+      if (Math.hypot(bcx - cx, bcy - cy) <= blastRadius + Math.max(boss.width, boss.height) * 0.4) {
+        boss.hp -= dmg;
+        if (boss.type === "mid") {
+          score += 40;
+          if (boss.hp <= 0) {
+            spawnExplosion(bcx, bcy, "mid", 2.1);
+            score += 1000;
+            boss = null;
+            enemyBullets = [];
+            clearStickInput();
+            generateChoices();
+            gameState = "choosing";
+            return true;
+          }
+        } else if (boss.type === "final") {
+          score += 60;
+          if (boss.hp <= 0) {
+            spawnExplosion(bcx, bcy, "final", 2.8);
+            score += 3000;
+            boss = null;
+            enemyBullets = [];
+            triggerVictory();
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function drawSinglePlayerBullet(b) {
+    ctx.save();
+    if (b.isMiniBomb) {
+      const r = Math.max(5, b.width / 2);
+      const cx = b.x + b.width / 2;
+      const cy = b.y + b.height / 2;
+      ctx.fillStyle = "rgba(255, 145, 0, 0.28)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff6d00";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd600";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.28, cy - r * 0.28, Math.max(1.5, r * 0.32), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.piercing) {
+      ctx.shadowColor = "#00e5ff";
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = "#00e5ff";
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+      ctx.fillStyle = "#ffffff";
+      const innerW = Math.max(2, Math.floor(b.width * 0.45));
+      ctx.fillRect(b.x + (b.width - innerW) / 2, b.y + 1, innerW, Math.max(4, b.height - 2));
+    } else {
+      ctx.fillStyle = b.homing ? "#80ffea" : (b.fromPet ? "#ff80ab" : "#ffff00");
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+    }
+    ctx.restore();
   }
 
   function findNearestTarget(bx, by) {
@@ -1165,6 +1374,7 @@
   function updateAndDrawPlayerBullets() {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
+      if (b.bossHitCooldown > 0) b.bossHitCooldown--;
       if (b.homing && player.homingLevel > 0) {
         const bx = b.x + b.width / 2, by = b.y + b.height / 2, target = findNearestTarget(bx, by);
         if (target) {
@@ -1181,9 +1391,8 @@
       }
       b.x += b.vx;
       b.y -= b.vy;
-      ctx.fillStyle = b.homing ? "#80ffea" : (b.fromPet ? "#ff80ab" : "#ffff00");
-      ctx.fillRect(b.x, b.y, b.width, b.height);
-      if (b.y < -25 || b.y > canvas.height + 25 || b.x < -25 || b.x > canvas.width + 25) bullets.splice(i, 1);
+      drawSinglePlayerBullet(b);
+      if (b.y < -30 || b.y > canvas.height + 30 || b.x < -30 || b.x > canvas.width + 30) bullets.splice(i, 1);
     }
   }
 
@@ -1253,8 +1462,21 @@
     }
 
     for (let j = bullets.length - 1; j >= 0; j--) {
-      if (isColliding(bullets[j], boss)) {
-        boss.hp -= bullets[j].damage; bullets.splice(j, 1);
+      const b = bullets[j];
+      if (b.bossHitCooldown > 0) continue;
+      if (isColliding(b, boss)) {
+        const bx = b.x + b.width / 2, by = b.y + b.height / 2;
+        if (b.isMiniBomb) {
+          bullets.splice(j, 1);
+          if (triggerMiniBombAoE(bx, by, b.damage)) return;
+          continue;
+        }
+        boss.hp -= b.damage;
+        if (b.piercing) {
+          b.bossHitCooldown = 12;
+        } else {
+          bullets.splice(j, 1);
+        }
         if (boss.type === "mid") {
           score += 30;
           if (boss.hp <= 0) { spawnExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, "mid", 2.1); score += 1000; boss = null; enemyBullets = []; clearStickInput(); generateChoices(); gameState = "choosing"; return; }
@@ -1470,7 +1692,7 @@
   function drawPlayingScene() {
     updateAndDrawStarfield(false);
     drawPet(); drawPlayerIllustration();
-    for (let i = 0; i < bullets.length; i++) { const b = bullets[i]; ctx.fillStyle = b.homing ? "#80ffea" : (b.fromPet ? "#ff80ab" : "#ffff00"); ctx.fillRect(b.x, b.y, b.width, b.height); }
+    for (let i = 0; i < bullets.length; i++) drawSinglePlayerBullet(bullets[i]);
     for (let i = 0; i < items.length; i++) drawItem(items[i]);
     if (wave === 5 || wave === 10) { if (boss) drawEnemyIllustration(boss); }
     else { for (let i = 0; i < enemies.length; i++) drawEnemyIllustration(enemies[i]); }
@@ -1515,13 +1737,30 @@
             }
             let destroyed = false;
             for (let j = bullets.length - 1; j >= 0; j--) {
-              if (isColliding(bullets[j], e)) {
-                e.hp -= bullets[j].damage; bullets.splice(j, 1);
+              const b = bullets[j];
+              if (b.hitEnemies && b.hitEnemies.has(e)) continue;
+              if (isColliding(b, e)) {
+                const bx = b.x + b.width / 2, by = b.y + b.height / 2;
+                if (b.isMiniBomb) {
+                  bullets.splice(j, 1);
+                  const waveEnded = triggerMiniBombAoE(bx, by, b.damage);
+                  destroyed = !enemies[i] || enemies[i].hp <= 0;
+                  if (waveEnded) break;
+                  break;
+                }
+                e.hp -= b.damage;
+                if (b.piercing) {
+                  b.hitEnemies.add(e);
+                } else {
+                  bullets.splice(j, 1);
+                }
                 if (e.hp <= 0) {
                   spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, e.type, e.type === "tank" ? 1.35 : 1.0);
                   maybeDropItemFromEnemy(e); enemies.splice(i, 1); score += e.scoreValue; killsInWave++; destroyed = true;
+                  if (!b.piercing) break;
+                } else if (!b.piercing) {
+                  break;
                 }
-                break;
               }
             }
             if (destroyed) {
