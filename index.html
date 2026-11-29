@@ -78,6 +78,8 @@
   let isGodMode = false;
   let secretTapCount = 0;
   let lastSecretTapTime = 0;
+  let debugCardFilter = "all";
+  let debugCardPage = 0;
 
   function getTargetBgm() {
     return (gameState === "menu" || gameState === "encyclopedia") ? menuBgm : gameBgm;
@@ -235,7 +237,11 @@
     bulletDamage: 1,
     multiShotLevel: 0,
     spreadLevel: 0,
-    pierceLevel: 0
+    pierceLevel: 0,
+    homingLevel: 0,
+    twinMissileLevel: 0,
+    miniBombLevel: 0,
+    petCount: 0
   };
 
   let bullets = [];
@@ -244,75 +250,13 @@
   let particles = [];
   const drag = { active: false, lastX: 0, lastY: 0 };
 
-  const UPGRADE_CARDS = [
-    {
-      id: "rapid_fire",
-      baseTitle: "ラピッドショット",
-      fixedStars: 1,
-      getDesc: () => "射撃間隔が短縮される（連射アップ）",
-      apply: () => { player.fireInterval = Math.max(6, player.fireInterval - 2); }
-    },
-    {
-      id: "power_up",
-      baseTitle: "パワーブースト",
-      fixedStars: 1,
-      getDesc: () => "弾の攻撃力が +1 される",
-      apply: () => { player.bulletDamage += 1; }
-    },
-    {
-      id: "move_speed",
-      baseTitle: "ブースターアクセル",
-      fixedStars: 1,
-      getDesc: () => "自機の移動スピードがアップする",
-      apply: () => { player.speed = Math.min(4.8, +(player.speed + 0.35).toFixed(2)); }
-    },
-    {
-      id: "repair_maxhp",
-      baseTitle: "ナノリペア＆装甲",
-      fixedStars: 1,
-      getDesc: () => "最大HP +1 ＆ HPを1回復",
-      apply: () => { player.maxHp += 1; player.hp = Math.min(player.maxHp, player.hp + 1); }
-    },
-    {
-      id: "twin_shot",
-      baseTitle: "ツイン・ブラスター",
-      fixedStars: 2,
-      getDesc: () => "2方向同時発射（多段強化対応）",
-      apply: () => { player.multiShotLevel += 1; }
-    },
-    {
-      id: "spread_shot",
-      baseTitle: "スプレッド・キャノン",
-      fixedStars: 2,
-      getDesc: () => "斜め弾を追加発射して広範囲を制圧",
-      apply: () => { player.spreadLevel += 1; }
-    },
-    {
-      id: "supply_pack",
-      baseTitle: "タクティカル補給",
-      fixedStars: 2,
-      getDesc: () => "バリア +1 ＆ ボム +1 ＆ HP全回復",
-      apply: () => {
-        player.barriers = Math.min(MAX_BARRIERS, player.barriers + 1);
-        player.bombs = Math.min(MAX_BOMBS, player.bombs + 1);
-        player.hp = player.maxHp;
-      }
-    },
-    {
-      id: "hyper_blitz",
-      baseTitle: "★ ハイパーブリッツ",
-      fixedStars: 3,
-      getDesc: () => "貫通弾＆連射＆攻撃力+1を同時強化",
-      apply: () => {
-        player.pierceLevel += 1;
-        player.bulletDamage += 1;
-        player.fireInterval = Math.max(5, player.fireInterval - 2);
-      }
-    }
-  ];
+  function normalizeCardStars(starsCount) {
+    const n = Number(starsCount);
+    return (n === 1 || n === 2 || n === 3) ? n : 1;
+  }
 
   function getStarLabel(starsCount) {
-    return "★".repeat(Math.max(1, Math.min(3, starsCount || 1)));
+    return "★".repeat(normalizeCardStars(starsCount));
   }
 
   function rollStarCountForWave(fixedStars = null) {
@@ -323,32 +267,263 @@
     return 1;
   }
 
+  const UPGRADE_CARDS = [
+    {
+      id: "rapid_fire",
+      baseTitle: "ラピッドショット",
+      fixedStars: 1,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 3 ? "射撃間隔を大幅短縮（超連射）" : s === 2 ? "射撃間隔を短縮（連射アップ）" : "射撃間隔が少し短縮される";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.fireInterval = Math.max(5, player.fireInterval - (s >= 3 ? 3 : s === 2 ? 2 : 1));
+      }
+    },
+    {
+      id: "power_up",
+      baseTitle: "パワーブースト",
+      fixedStars: 1,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 3 ? "弾の攻撃力が +3 される" : s === 2 ? "弾の攻撃力が +2 される" : "弾の攻撃力が +1 される";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.bulletDamage += s;
+      }
+    },
+    {
+      id: "move_speed",
+      baseTitle: "ブースターアクセル",
+      fixedStars: 1,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return `自機の移動速度が ${s >= 2 ? "大きく" : "少し"} アップ`;
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.speed = Math.min(4.8, +(player.speed + (s >= 2 ? 0.55 : 0.35)).toFixed(2));
+      }
+    },
+    {
+      id: "repair_maxhp",
+      baseTitle: "ナノリペア＆装甲",
+      fixedStars: 1,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 2 ? "最大HP +1 ＆ HPを全回復" : "最大HP +1 ＆ HPを1回復";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.maxHp += 1;
+        player.hp = s >= 2 ? player.maxHp : Math.min(player.maxHp, player.hp + 1);
+      }
+    },
+    {
+      id: "twin_shot",
+      baseTitle: "ツイン・ブラスター",
+      fixedStars: 2,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 2 ? "3方向同時発射＋攻撃力 +1" : "2方向同時発射（多段強化対応）";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.multiShotLevel += 1;
+        if (s >= 2) player.bulletDamage += 1;
+      }
+    },
+    {
+      id: "spread_shot",
+      baseTitle: "スプレッド・キャノン",
+      fixedStars: 2,
+      minWave: 2,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 2 ? "広角斜め弾を追加＋攻撃力 +1" : "斜め弾を追加発射して広範囲を攻撃";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.spreadLevel += 1;
+        if (s >= 2) player.bulletDamage += 1;
+      }
+    },
+    {
+      id: "homing_missile",
+      baseTitle: "ホーミングミサイル",
+      fixedStars: 2,
+      minWave: 2,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 2 ? "追尾弾を強化発射（敵を自動追尾）" : "敵を自動追尾するミサイルを追加発射";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        player.homingLevel += s;
+      }
+    },
+    {
+      id: "supply_pack",
+      baseTitle: "タクティカル補給",
+      fixedStars: 2,
+      minWave: 1,
+      getDesc: (stars) => {
+        const s = normalizeCardStars(stars);
+        return s >= 2 ? "バリア +2 ＆ ボム +2 ＆ HP全回復" : "バリア +1 ＆ ボム +1 ＆ HP全回復";
+      },
+      apply: (stars) => {
+        const s = normalizeCardStars(stars);
+        const add = s >= 2 ? 2 : 1;
+        player.barriers = Math.min(MAX_BARRIERS, player.barriers + add);
+        player.bombs = Math.min(MAX_BOMBS, player.bombs + add);
+        player.hp = player.maxHp;
+      }
+    },
+    {
+      id: "pierce_laser",
+      baseTitle: "プラズマ・ピアサー",
+      fixedStars: 2,
+      minWave: 3,
+      getDesc: () => "弾が敵を貫通して後ろの敵にもヒット",
+      apply: () => {
+        player.pierceLevel += 1;
+      }
+    },
+    {
+      id: "support_drone",
+      baseTitle: "サポートドローン",
+      fixedStars: 2,
+      minWave: 2,
+      getDesc: () => "自機横に援護ビットを1機配置（最大2機）",
+      apply: () => {
+        player.petCount = Math.min(2, player.petCount + 1);
+      }
+    },
+    {
+      id: "hyper_blitz",
+      baseTitle: "ハイパーブリッツ",
+      fixedStars: 3,
+      minWave: 1,
+      getDesc: () => "貫通弾＆連射＆攻撃力+1を同時強化",
+      apply: () => {
+        player.pierceLevel += 1;
+        player.bulletDamage += 1;
+        player.fireInterval = Math.max(5, player.fireInterval - 2);
+      }
+    },
+    {
+      id: "overdrive_storm",
+      baseTitle: "オーバードライブ嵐",
+      fixedStars: 3,
+      minWave: 1,
+      getDesc: () => "多段弾＆斜め弾＆連射＆HP全回復",
+      apply: () => {
+        player.multiShotLevel += 1;
+        player.spreadLevel += 1;
+        player.fireInterval = Math.max(5, player.fireInterval - 2);
+        player.hp = player.maxHp;
+      }
+    }
+  ];
+
+  function getCardDisplayInfo(choice) {
+    if (!choice || !choice.card) {
+      return { title: "強化カード", desc: "", starsCount: 1 };
+    }
+    const starsCount = normalizeCardStars(choice.starsCount !== undefined ? choice.starsCount : choice.card.fixedStars);
+    const cleanTitle = String(choice.card.baseTitle || "").replace(/^★+\s*/, "");
+    return {
+      starsCount,
+      title: `${getStarLabel(starsCount)} ${cleanTitle}`,
+      desc: typeof choice.card.getDesc === "function" ? choice.card.getDesc(starsCount) : ""
+    };
+  }
+
   function generateChoices() {
-    const pool = [...UPGRADE_CARDS];
+    const eligible = UPGRADE_CARDS.filter((c) => wave >= (c.minWave || 1));
+    const pool = eligible.length >= 3 ? [...eligible] : [...UPGRADE_CARDS];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    cardChoices = pool.slice(0, 3).map((card) => {
-      const starsCount = rollStarCountForWave(card.fixedStars);
-      return {
-        card,
-        starsCount,
-        title: `${getStarLabel(starsCount)} ${card.baseTitle.replace(/^★\s*/, "")}`,
-        desc: card.getDesc(starsCount)
-      };
-    });
+    cardChoices = pool.slice(0, 3).map((card) => ({
+      card,
+      starsCount: rollStarCountForWave(card.fixedStars)
+    }));
   }
 
   function applyCardChoice(choice) {
     if (!choice || !choice.card) return;
-    choice.card.apply(choice.starsCount);
+    const starsCount = normalizeCardStars(choice.starsCount !== undefined ? choice.starsCount : choice.card.fixedStars);
+    if (typeof choice.card.apply === "function") {
+      choice.card.apply(starsCount);
+    }
     wave = Math.min(MAX_WAVE, wave + 1);
     killsInWave = 0;
     killsToNextWave = 10 + (wave - 1) * 5;
     drag.active = false;
     gameState = "playing";
     syncBgmPlayback();
+  }
+
+  function getFilteredDebugCards() {
+    if (debugCardFilter === "star1") return UPGRADE_CARDS.filter((c) => normalizeCardStars(c.fixedStars) === 1);
+    if (debugCardFilter === "star2") return UPGRADE_CARDS.filter((c) => normalizeCardStars(c.fixedStars) === 2);
+    if (debugCardFilter === "star3") return UPGRADE_CARDS.filter((c) => normalizeCardStars(c.fixedStars) === 3);
+    return [...UPGRADE_CARDS];
+  }
+
+  function getDebugPaginationInfo() {
+    const filtered = getFilteredDebugCards();
+    const perPage = 5;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    const safePage = Math.max(0, Math.min(totalPages - 1, debugCardPage));
+    const list = filtered.slice(safePage * perPage, (safePage + 1) * perPage);
+    return { filtered, perPage, totalPages, safePage, list };
+  }
+
+  function getDebugCategoryTabRects() {
+    const gap = 6, margin = 16, tabW = (canvas.width - margin * 2 - gap * 3) / 4, y = 72, h = 28;
+    return [
+      { id: "all", label: "すべて", x: margin, y, width: tabW, height: h },
+      { id: "star1", label: "★1", x: margin + (tabW + gap), y, width: tabW, height: h },
+      { id: "star2", label: "★2", x: margin + (tabW + gap) * 2, y, width: tabW, height: h },
+      { id: "star3", label: "★3", x: margin + (tabW + gap) * 3, y, width: tabW, height: h }
+    ];
+  }
+
+  function getDebugCardListRects() {
+    const { list } = getDebugPaginationInfo();
+    const rects = [];
+    for (let i = 0; i < list.length; i++) {
+      rects.push({
+        x: 18,
+        y: 110 + i * 62,
+        width: canvas.width - 36,
+        height: 55,
+        card: list[i]
+      });
+    }
+    return rects;
+  }
+
+  function getDebugCardNavRects() {
+    return {
+      prev: { x: 20, y: 428, width: 88, height: 30 },
+      next: { x: canvas.width - 108, y: 428, width: 88, height: 30 },
+      back: { x: (canvas.width - 220) / 2, y: 468, width: 220, height: 36 }
+    };
+  }
+
+  function getDebugAllCardsButtonRect() {
+    return { x: (canvas.width - 240) / 2, y: 472, width: 240, height: 34 };
   }
 
   function getCanvasPos(clientX, clientY) {
@@ -391,7 +566,7 @@
   function getCardRects() {
     const rects = [];
     for (let i = 0; i < cardChoices.length; i++) {
-      rects.push({ x: 24, y: 118 + i * 116, width: canvas.width - 48, height: 96, choice: cardChoices[i] });
+      rects.push({ x: 24, y: 114 + i * 112, width: canvas.width - 48, height: 94, choice: cardChoices[i] });
     }
     return rects;
   }
@@ -591,16 +766,17 @@
   function shootBullets() {
     const cx = player.x + player.width / 2;
     const piercing = player.pierceLevel > 0;
-    const addBullet = (x, y, vx, vy, color = "#ffff00") => {
+    const addBullet = (x, y, vx, vy, color = "#ffff00", homing = false) => {
       bullets.push({
         x: x - 3,
         y,
-        width: 6,
-        height: 14,
+        width: homing ? 7 : 6,
+        height: homing ? 12 : 14,
         vx,
         vy,
         damage: player.bulletDamage,
         piercing,
+        homing,
         color,
         hitEnemies: new Set()
       });
@@ -621,6 +797,41 @@
       addBullet(cx - 8, player.y + 6, -1.7, 8.2, "#ff99ff");
       addBullet(cx + 8, player.y + 6, 1.7, 8.2, "#ff99ff");
     }
+
+    if (player.homingLevel > 0 && frameCount % 2 === 0) {
+      addBullet(cx - 14, player.y + 8, -1.2, 6.8, "#ff6e40", true);
+      if (player.homingLevel >= 2) {
+        addBullet(cx + 14, player.y + 8, 1.2, 6.8, "#ff6e40", true);
+      }
+    }
+  }
+
+  function drawSupportDrones() {
+    if (player.petCount <= 0) return;
+    const offsets = player.petCount === 1 ? [-22] : [-22, 22];
+    for (let i = 0; i < offsets.length; i++) {
+      const px = player.x + player.width / 2 + offsets[i];
+      const py = player.y + 16;
+      ctx.fillStyle = "#80ffea";
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fill();
+      if (frameCount % (player.fireInterval + 6) === 0) {
+        bullets.push({
+          x: px - 2,
+          y: py - 6,
+          width: 4,
+          height: 10,
+          vx: 0,
+          vy: 8.2,
+          damage: Math.max(1, Math.floor(player.bulletDamage * 0.7)),
+          piercing: false,
+          homing: false,
+          color: "#80ffea",
+          hitEnemies: new Set()
+        });
+      }
+    }
   }
 
   function handleDebugAction(id) {
@@ -635,11 +846,13 @@
     confirmReset = false;
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; bombFlashTimer = 0;
     bullets = []; enemies = []; items = []; particles = []; cardChoices = [];
+    debugCardFilter = "all"; debugCardPage = 0;
     isGodMode = isDebugMode;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED;
     player.invincibleTimer = 0; player.barrierTimer = 0; player.barriers = 0; player.bombs = 0;
     player.fireInterval = 15; player.bulletDamage = 1;
     player.multiShotLevel = 0; player.spreadLevel = 0; player.pierceLevel = 0;
+    player.homingLevel = 0; player.twinMissileLevel = 0; player.miniBombLevel = 0; player.petCount = 0;
     player.x = canvas.width / 2 - 20; player.y = canvas.height - 80;
     drag.active = false;
     gameState = "playing";
@@ -697,6 +910,33 @@
           return;
         }
       }
+      if (isDebugMode && inRect(pos.x, pos.y, getDebugAllCardsButtonRect())) {
+        debugCardFilter = "all";
+        debugCardPage = 0;
+        gameState = "debugCardSelect";
+      }
+      return;
+    }
+
+    if (gameState === "debugCardSelect") {
+      for (const tab of getDebugCategoryTabRects()) {
+        if (inRect(pos.x, pos.y, tab)) {
+          debugCardFilter = tab.id;
+          debugCardPage = 0;
+          return;
+        }
+      }
+      for (const item of getDebugCardListRects()) {
+        if (inRect(pos.x, pos.y, item)) {
+          applyCardChoice({ card: item.card, starsCount: normalizeCardStars(item.card.fixedStars) });
+          return;
+        }
+      }
+      const { totalPages, safePage } = getDebugPaginationInfo();
+      const nav = getDebugCardNavRects();
+      if (safePage > 0 && inRect(pos.x, pos.y, nav.prev)) { debugCardPage = safePage - 1; return; }
+      if (safePage < totalPages - 1 && inRect(pos.x, pos.y, nav.next)) { debugCardPage = safePage + 1; return; }
+      if (inRect(pos.x, pos.y, nav.back)) { gameState = "choosing"; }
       return;
     }
 
@@ -770,6 +1010,113 @@
       }
     }
     ctx.restore();
+  }
+
+  function drawDebugCardSelectScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd700"; ctx.font = "bold 19px sans-serif";
+    ctx.fillText("DEBUG：全強化カード選択", canvas.width / 2, 40);
+    ctx.fillStyle = "#cccccc"; ctx.font = "11.5px sans-serif";
+    ctx.fillText("★ランク別に絞り込んでカードをタップすると適用", canvas.width / 2, 60);
+
+    for (const tab of getDebugCategoryTabRects()) {
+      const active = debugCardFilter === tab.id;
+      const isStar3Tab = tab.id === "star3";
+      ctx.fillStyle = active ? (isStar3Tab ? "#ff77ff" : "#00ffcc") : "#162232";
+      ctx.strokeStyle = isStar3Tab ? "#ff77ff" : "#00ffcc";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(tab.x, tab.y, tab.width, tab.height); ctx.strokeRect(tab.x, tab.y, tab.width, tab.height);
+      ctx.fillStyle = active ? "#05050a" : (isStar3Tab ? "#ff99ff" : "#80ffea");
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(tab.label, tab.x + tab.width / 2, tab.y + 18);
+    }
+
+    const { filtered, totalPages, safePage } = getDebugPaginationInfo();
+    const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" };
+
+    for (const item of getDebugCardListRects()) {
+      const card = item.card;
+      const stars = normalizeCardStars(card.fixedStars);
+      const isStar3 = stars === 3;
+      ctx.fillStyle = isStar3 ? "#231636" : "#121b2b";
+      ctx.strokeStyle = isStar3 ? "#ff77ff" : (stars === 2 ? "#00e5ff" : "#00ffcc");
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(item.x, item.y, item.width, item.height); ctx.strokeRect(item.x, item.y, item.width, item.height);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = starColors[stars] || "#ffd700";
+      ctx.font = "bold 13.5px sans-serif";
+      ctx.fillText(`${getStarLabel(stars)} ${card.baseTitle}`, item.x + 12, item.y + 21);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#9fb3c8";
+      ctx.font = "bold 10.5px sans-serif";
+      ctx.fillText(`WAVE ${card.minWave || 1}〜`, item.x + item.width - 12, item.y + 21);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#e0e8f0";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(card.getDesc(stars), item.x + 12, item.y + 43);
+    }
+
+    const nav = getDebugCardNavRects();
+    ctx.textAlign = "center";
+    if (safePage > 0) {
+      ctx.fillStyle = "#162232"; ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 1.5;
+      ctx.fillRect(nav.prev.x, nav.prev.y, nav.prev.width, nav.prev.height); ctx.strokeRect(nav.prev.x, nav.prev.y, nav.prev.width, nav.prev.height);
+      ctx.fillStyle = "#00ffcc"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText("◀ 前へ", nav.prev.x + nav.prev.width / 2, nav.prev.y + 19);
+    }
+
+    ctx.fillStyle = "#cccccc"; ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`${safePage + 1} / ${totalPages} (${filtered.length}種)`, canvas.width / 2, nav.prev.y + 19);
+
+    if (safePage < totalPages - 1) {
+      ctx.fillStyle = "#162232"; ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 1.5;
+      ctx.fillRect(nav.next.x, nav.next.y, nav.next.width, nav.next.height); ctx.strokeRect(nav.next.x, nav.next.y, nav.next.width, nav.next.height);
+      ctx.fillStyle = "#00ffcc"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText("次へ ▶", nav.next.x + nav.next.width / 2, nav.next.y + 19);
+    }
+
+    ctx.fillStyle = "#162032"; ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2;
+    ctx.fillRect(nav.back.x, nav.back.y, nav.back.width, nav.back.height); ctx.strokeRect(nav.back.x, nav.back.y, nav.back.width, nav.back.height);
+    ctx.fillStyle = "#ffd700"; ctx.font = "bold 13px sans-serif";
+    ctx.fillText("通常カード選択に戻る", nav.back.x + nav.back.width / 2, nav.back.y + 23);
+
+    drawDebugBadge();
+  }
+
+  function drawChoosingScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.72)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#00ffcc"; ctx.font = "bold 22px sans-serif"; ctx.fillText("WAVE " + wave + " クリア！", canvas.width / 2, 58);
+    ctx.fillStyle = "#ffffff"; ctx.font = "14px sans-serif"; ctx.fillText("強化カードを1つ選んでください", canvas.width / 2, 84);
+
+    for (const r of getCardRects()) {
+      const info = getCardDisplayInfo(r.choice);
+      const isStar3 = info.starsCount === 3;
+      const titleColor = isStar3 ? "#ff99ff" : (info.starsCount === 2 ? "#80ffea" : "#ffd700");
+      ctx.fillStyle = isStar3 ? "#221636" : "#1a2234";
+      ctx.strokeStyle = isStar3 ? "#ff77ff" : (info.starsCount === 2 ? "#00e5ff" : "#00ffcc");
+      ctx.lineWidth = isStar3 ? 2.5 : 2;
+      ctx.fillRect(r.x, r.y, r.width, r.height); ctx.strokeRect(r.x, r.y, r.width, r.height);
+      ctx.textAlign = "left";
+      ctx.fillStyle = titleColor; ctx.font = "bold 16px sans-serif"; ctx.fillText(info.title, r.x + 16, r.y + 30);
+      ctx.fillStyle = "#e0e8f0"; ctx.font = "13.5px sans-serif"; ctx.fillText(info.desc, r.x + 16, r.y + 60);
+    }
+
+    if (isDebugMode) {
+      const allBtn = getDebugAllCardsButtonRect();
+      ctx.fillStyle = "#2b2208"; ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2;
+      ctx.fillRect(allBtn.x, allBtn.y, allBtn.width, allBtn.height); ctx.strokeRect(allBtn.x, allBtn.y, allBtn.width, allBtn.height);
+      ctx.fillStyle = "#ffd700"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("DEBUG：全強化カード一覧から選ぶ", allBtn.x + allBtn.width / 2, allBtn.y + 22);
+    }
+
+    drawDebugBadge();
   }
 
   function drawMenu() {
@@ -854,28 +1201,6 @@
     ctx.fillStyle = "#ffd700"; ctx.font = "bold 14px sans-serif"; ctx.fillText("タイトルに戻る", nav.back.x + nav.back.width / 2, nav.back.y + 24);
   }
 
-  function drawChoosingScreen() {
-    updateAndDrawStarfield(true, 0.35);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.72)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#00ffcc"; ctx.font = "bold 22px sans-serif"; ctx.fillText("WAVE " + wave + " クリア！", canvas.width / 2, 60);
-    ctx.fillStyle = "#ffffff"; ctx.font = "14px sans-serif"; ctx.fillText("強化カードを1つ選んでください", canvas.width / 2, 88);
-
-    for (const r of getCardRects()) {
-      const c = r.choice;
-      const isStar3 = c.starsCount === 3;
-      const titleColor = isStar3 ? "#ff99ff" : (c.starsCount === 2 ? "#80ffea" : "#ffd700");
-      ctx.fillStyle = isStar3 ? "#221636" : "#1a2234";
-      ctx.strokeStyle = isStar3 ? "#ff77ff" : (c.starsCount === 2 ? "#00e5ff" : "#00ffcc");
-      ctx.lineWidth = isStar3 ? 2.5 : 2;
-      ctx.fillRect(r.x, r.y, r.width, r.height); ctx.strokeRect(r.x, r.y, r.width, r.height);
-      ctx.textAlign = "left";
-      ctx.fillStyle = titleColor; ctx.font = "bold 16px sans-serif"; ctx.fillText(c.title, r.x + 16, r.y + 32);
-      ctx.fillStyle = "#e0e8f0"; ctx.font = "13.5px sans-serif"; ctx.fillText(c.desc, r.x + 16, r.y + 62);
-    }
-    drawDebugBadge();
-  }
-
   function drawHud() {
     ctx.textAlign = "left"; ctx.fillStyle = "#ffffff"; ctx.font = "bold 14px sans-serif";
     ctx.fillText("WAVE " + wave + " (" + killsInWave + "/" + killsToNextWave + ")", 12, 24);
@@ -913,16 +1238,32 @@
     if (bombFlashTimer > 0) bombFlashTimer--;
 
     updateAndDrawStarfield(true, 1.0);
+    drawSupportDrones();
 
     if (frameCount % player.fireInterval === 0) shootBullets();
 
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
+      if (b.homing && enemies.length > 0) {
+        let nearest = null;
+        let bestDist = Infinity;
+        for (let k = 0; k < enemies.length; k++) {
+          const en = enemies[k];
+          const d = Math.hypot((en.x + en.width / 2) - b.x, (en.y + en.height / 2) - b.y);
+          if (d < bestDist) { bestDist = d; nearest = en; }
+        }
+        if (nearest) {
+          const ang = Math.atan2((nearest.y + nearest.height / 2) - b.y, (nearest.x + nearest.width / 2) - b.x);
+          const spd = Math.hypot(b.vx, -b.vy) || 7.2;
+          b.vx = b.vx * 0.85 + Math.cos(ang) * spd * 0.15;
+          b.vy = -((-b.vy) * 0.85 + Math.sin(ang) * spd * 0.15);
+        }
+      }
       b.x += b.vx || 0;
       b.y -= b.vy;
       ctx.fillStyle = b.color || "#ffff00";
       ctx.fillRect(b.x, b.y, b.width, b.height);
-      if (b.y < -25 || b.x < -25 || b.x > canvas.width + 25) bullets.splice(i, 1);
+      if (b.y < -25 || b.y > canvas.height + 25 || b.x < -25 || b.x > canvas.width + 25) bullets.splice(i, 1);
     }
 
     spawnEnemy();
@@ -1035,6 +1376,7 @@
     if (gameState === "menu") drawMenu();
     else if (gameState === "encyclopedia") drawEncyclopedia();
     else if (gameState === "choosing") drawChoosingScreen();
+    else if (gameState === "debugCardSelect") drawDebugCardSelectScreen();
     else if (gameState === "playing") drawPlaying();
     else if (gameState === "paused") { drawPlaying(); drawPaused(); }
     else if (gameState === "gameover") drawGameOver();
