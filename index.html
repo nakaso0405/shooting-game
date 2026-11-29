@@ -353,7 +353,6 @@
       ctx.restore();
     }
   }
-
   const player = {
     x: canvas.width / 2 - 20,
     y: canvas.height - 75,
@@ -775,7 +774,6 @@
     return Math.max(1, Math.min(3, Number(stars) || 1));
   }
 
-  // レア枠は星3（fixedStars: 3）に統合し、各カードが自身の星ランク（★1 / ★2 / ★3）を持つ
   const upgradePool = [
     { id: "sideShot", minWave: 1, fixedStars: 1, baseTitle: "サイドショット", applyWithStars: () => { player.sideShotLevel = Math.min(4, player.sideShotLevel + 1); }, getDesc: () => "左右横方向にも弾を発射（Lv." + Math.min(4, player.sideShotLevel + 1) + "）" },
     { id: "spreadBasic", minWave: 2, fixedStars: 2, baseTitle: "拡散ショット", applyWithStars: (s) => { player.bulletCount = Math.min(7, player.bulletCount + (normalizeCardStars(s) === 3 ? 2 : 1)); }, getDesc: (s) => "弾の同時発射数を +" + (normalizeCardStars(s) === 3 ? 2 : 1) },
@@ -868,7 +866,6 @@
       if (idx !== -1) remaining.splice(idx, 1);
     }
   }
-
   function getCardRects() {
     const cardW = 300, cardH = 85, startX = (canvas.width - cardW) / 2, startY = 114, gap = 14;
     return choices.map((c, idx) => ({ x: startX, y: startY + idx * (cardH + gap), width: cardW, height: cardH, choice: c }));
@@ -1608,7 +1605,6 @@
     }
     if (boss && !isPlayerProtected() && isColliding(getPlayerHitbox(), boss)) damagePlayer(boss.type === "final" ? 2 : 1);
   }
-
   function drawDebugOverlay() {
     if (!isDebugMode) return;
     ctx.save();
