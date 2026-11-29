@@ -93,6 +93,7 @@
   let lastSecretTapTime = 0;
   let debugCardPage = 0;
   let debugSelectedStars = 3;
+  let debugCardFilter = "all"; // "all" | "star1" | "star2" | "star3" | "rare"
 
   function getTargetBgm() {
     return (gameState === "menu" || gameState === "encyclopedia") ? menuBgm : gameBgm;
@@ -785,6 +786,14 @@
     { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); player.bulletWidth = Math.min(24, player.bulletWidth + 5); player.bulletHeight = Math.min(34, player.bulletHeight + 6); }, getDesc: () => "移動速度UP＆巨大弾化" }
   ];
 
+  function getFilteredDebugCards() {
+    if (debugCardFilter === "rare") return upgradePool.filter((u) => u.rarity === "rare");
+    if (debugCardFilter === "star1") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 1);
+    if (debugCardFilter === "star2") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 2);
+    if (debugCardFilter === "star3") return upgradePool.filter((u) => u.rarity !== "rare" && u.fixedStars === 3);
+    return upgradePool;
+  }
+
   function getCardDisplayInfo(choiceItem) {
     const card = choiceItem.card, starsCount = choiceItem.stars;
     return { title: getStarLabel(starsCount) + " " + card.baseTitle, desc: card.getDesc(starsCount), starsCount };
@@ -833,18 +842,31 @@
     return { x: (canvas.width - 280) / 2, y: 416, width: 280, height: 34 };
   }
 
-  const DEBUG_CARDS_PER_PAGE = 5;
+  const DEBUG_CARDS_PER_PAGE = 4;
+
+  function getDebugCategoryTabRects() {
+    const tabs = [
+      { id: "all", label: "ALL" },
+      { id: "star1", label: "★1" },
+      { id: "star2", label: "★2" },
+      { id: "star3", label: "★3" },
+      { id: "rare", label: "RARE" }
+    ];
+    const gap = 5, totalW = canvas.width - 24, btnW = Math.floor((totalW - gap * (tabs.length - 1)) / tabs.length), btnH = 25, startX = 12, y = 70;
+    return tabs.map((t, idx) => ({ id: t.id, label: t.label, x: startX + idx * (btnW + gap), y, width: btnW, height: btnH }));
+  }
 
   function getDebugCardStarRects() {
-    const btnW = 72, btnH = 26, gap = 8, startX = (canvas.width - (btnW * 3 + gap * 2)) / 2, y = 78;
+    const btnW = 72, btnH = 22, gap = 8, startX = (canvas.width - (btnW * 3 + gap * 2)) / 2, y = 100;
     return [1, 2, 3].map((s, idx) => ({ stars: s, x: startX + idx * (btnW + gap), y, width: btnW, height: btnH }));
   }
 
   function getDebugCardListRects() {
-    const totalPages = Math.max(1, Math.ceil(upgradePool.length / DEBUG_CARDS_PER_PAGE));
+    const filtered = getFilteredDebugCards();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / DEBUG_CARDS_PER_PAGE));
     const safePage = Math.max(0, Math.min(totalPages - 1, debugCardPage));
-    const list = upgradePool.slice(safePage * DEBUG_CARDS_PER_PAGE, (safePage + 1) * DEBUG_CARDS_PER_PAGE);
-    const cardW = 316, cardH = 56, gap = 8, startX = (canvas.width - cardW) / 2, startY = 114;
+    const list = filtered.slice(safePage * DEBUG_CARDS_PER_PAGE, (safePage + 1) * DEBUG_CARDS_PER_PAGE);
+    const cardW = 316, cardH = 66, gap = 8, startX = (canvas.width - cardW) / 2, startY = 128;
     return list.map((card, idx) => ({ card, x: startX, y: startY + idx * (cardH + gap), width: cardW, height: cardH }));
   }
 
@@ -932,7 +954,7 @@
   function resetGameStats() {
     clearStickInput(); clearKeyInput();
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; shotSequenceCount = 0; bombFlashTimer = 0;
-    debugCardPage = 0; debugSelectedStars = 3;
+    debugCardPage = 0; debugSelectedStars = 3; debugCardFilter = "all";
     boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
     player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
@@ -1016,6 +1038,13 @@
     }
     if (gameState === "debugCardSelect") {
       if (!isDebugMode) { gameState = "choosing"; return; }
+      for (const tab of getDebugCategoryTabRects()) {
+        if (isPointInRect(x, y, tab)) {
+          debugCardFilter = tab.id;
+          debugCardPage = 0;
+          return;
+        }
+      }
       for (const sr of getDebugCardStarRects()) {
         if (isPointInRect(x, y, sr)) { debugSelectedStars = sr.stars; return; }
       }
@@ -1026,7 +1055,8 @@
           return;
         }
       }
-      const totalPages = Math.max(1, Math.ceil(upgradePool.length / DEBUG_CARDS_PER_PAGE));
+      const filtered = getFilteredDebugCards();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / DEBUG_CARDS_PER_PAGE));
       const nav = getDebugCardNavRects();
       if (debugCardPage > 0 && isPointInRect(x, y, nav.prev)) { debugCardPage--; return; }
       if (debugCardPage < totalPages - 1 && isPointInRect(x, y, nav.next)) { debugCardPage++; return; }
@@ -1565,10 +1595,24 @@
   function drawDebugCardSelectScreen() {
     updateAndDrawStarfield(true, 0.35);
     ctx.fillStyle = "rgba(0, 0, 0, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#ffd700"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("DEBUG：全強化カード選択", canvas.width / 2, 44);
-    ctx.fillStyle = "#cccccc"; ctx.font = "12px sans-serif";
-    ctx.fillText("適用する★ランクを選んでからカードをタップ", canvas.width / 2, 66);
+    ctx.fillStyle = "#ffd700"; ctx.font = "bold 19px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("DEBUG：全強化カード選択", canvas.width / 2, 38);
+    ctx.fillStyle = "#cccccc"; ctx.font = "11px sans-serif";
+    ctx.fillText("区分タブで絞り込み＆適用する★ランクを選択", canvas.width / 2, 56);
+
+    for (const tab of getDebugCategoryTabRects()) {
+      const active = debugCardFilter === tab.id;
+      const isRareTab = tab.id === "rare";
+      ctx.fillStyle = active ? (isRareTab ? "#ff66ff" : "#00ffcc") : (isRareTab ? "#2a1638" : "#162232");
+      ctx.strokeStyle = isRareTab ? "#ff66ff" : "#00ffcc";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(tab.x, tab.y, tab.width, tab.height);
+      ctx.strokeRect(tab.x, tab.y, tab.width, tab.height);
+      ctx.fillStyle = active ? "#05050a" : (isRareTab ? "#ff99ff" : "#80ffea");
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(tab.label, tab.x + tab.width / 2, tab.y + 17);
+    }
 
     for (const sr of getDebugCardStarRects()) {
       const active = debugSelectedStars === sr.stars;
@@ -1578,15 +1622,17 @@
       ctx.fillRect(sr.x, sr.y, sr.width, sr.height);
       ctx.strokeRect(sr.x, sr.y, sr.width, sr.height);
       ctx.fillStyle = active ? "#05050a" : "#ffd700";
-      ctx.font = "bold 12px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(getStarLabel(sr.stars), sr.x + sr.width / 2, sr.y + 17);
+      ctx.fillText("付与:" + getStarLabel(sr.stars), sr.x + sr.width / 2, sr.y + 15);
     }
 
+    const filtered = getFilteredDebugCards();
     const items = getDebugCardListRects();
     for (const item of items) {
       const card = item.card;
       const isRare = card.rarity === "rare";
+      const baseStarLabel = isRare ? "RARE(★" + (card.fixedStars || 3) + ")" : "★" + (card.fixedStars || 1);
       ctx.fillStyle = isRare ? "#2a1638" : "#121b2b";
       ctx.strokeStyle = isRare ? "#ff66ff" : "#00ffcc";
       ctx.lineWidth = 1.5;
@@ -1596,20 +1642,20 @@
       ctx.textAlign = "left";
       ctx.fillStyle = isRare ? "#ff99ff" : "#ffd700";
       ctx.font = "bold 13px sans-serif";
-      ctx.fillText(getStarLabel(debugSelectedStars) + " " + card.baseTitle, item.x + 12, item.y + 21);
+      ctx.fillText(getStarLabel(debugSelectedStars) + " " + card.baseTitle, item.x + 12, item.y + 22);
 
       ctx.textAlign = "right";
-      ctx.fillStyle = "#80ffea";
+      ctx.fillStyle = isRare ? "#ff77ff" : "#80ffea";
       ctx.font = "bold 10.5px sans-serif";
-      ctx.fillText("W" + (card.minWave || 1) + "+ / 初期★" + (card.fixedStars || 1), item.x + item.width - 12, item.y + 21);
+      ctx.fillText(baseStarLabel + " / W" + (card.minWave || 1) + "+", item.x + item.width - 12, item.y + 22);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#e0e8f0";
       ctx.font = "11px sans-serif";
-      ctx.fillText(card.getDesc(debugSelectedStars), item.x + 12, item.y + 42);
+      ctx.fillText(card.getDesc(debugSelectedStars), item.x + 12, item.y + 46);
     }
 
-    const totalPages = Math.max(1, Math.ceil(upgradePool.length / DEBUG_CARDS_PER_PAGE));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / DEBUG_CARDS_PER_PAGE));
     const safePage = Math.max(0, Math.min(totalPages - 1, debugCardPage));
     const nav = getDebugCardNavRects();
 
@@ -1621,7 +1667,7 @@
     }
 
     ctx.fillStyle = "#cccccc"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText((safePage + 1) + " / " + totalPages + " (" + upgradePool.length + "種)", canvas.width / 2, nav.prev.y + 19);
+    ctx.fillText((safePage + 1) + " / " + totalPages + " (" + filtered.length + "種)", canvas.width / 2, nav.prev.y + 19);
 
     if (safePage < totalPages - 1) {
       ctx.fillStyle = "#162232"; ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 1.5;
