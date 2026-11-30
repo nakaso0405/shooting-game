@@ -200,14 +200,14 @@
   let bombFlashTimer = 0;
 
   const ENCYCLOPEDIA_ENEMIES = [
-    { type: "normal", name: "ノーマル機", waveText: "WAVE 1〜", moveText: "まっすぐ下へ降下してくる基本の敵。" },
-    { type: "tank", name: "タンク・アステロイド", waveText: "WAVE 2〜", moveText: "動きはゆっくりだが耐久力が高い大型機。" },
-    { type: "dash", name: "ダッシュ機", waveText: "WAVE 3〜", moveText: "猛スピードで一気に突進してくる高速機。" },
-    { type: "zigzag", name: "ジグザグUFO", waveText: "WAVE 4〜", moveText: "左右にゆらゆら蛇行しながら降下する。" },
-    { type: "weave", name: "ウィーブ機", waveText: "WAVE 5〜", moveText: "画面の左右の壁で反射しながら斜めに進む。" },
-    { type: "erratic", name: "エラティック機", waveText: "WAVE 7〜", moveText: "急停止や急な方向転換をくり返すトリッキー機。" },
-    { type: "midBoss", name: "中ボス：Δ-GUARDIAN", waveText: "WAVE 5", moveText: "左右移動から扇状弾と全方位弾を切り替える。" },
-    { type: "finalBoss", name: "ラスボス：Ω-OVERLORD", waveText: "WAVE 10", moveText: "弾幕・回転ワインダー・高速狙撃の3形態攻撃。" }
+    { type: "normal", name: "エイリアン", waveText: "WAVE 1〜", moveText: "まっすぐ下へ降下してくる基本の敵。" },
+    { type: "tank", name: "隕石", waveText: "WAVE 2〜", moveText: "動きはゆっくりだが耐久力が高い大型体。" },
+    { type: "dash", name: "ライトニング", waveText: "WAVE 3〜", moveText: "猛スピードで一気に突進してくる高速機。" },
+    { type: "zigzag", name: "シャドウウィスプ", waveText: "WAVE 4〜", moveText: "左右にゆらゆら蛇行しながら降下する。" },
+    { type: "weave", name: "グリーンサーファー", waveText: "WAVE 5〜", moveText: "画面の左右の壁で反射しながら斜めに進む。" },
+    { type: "erratic", name: "アクアノイド", waveText: "WAVE 7〜", moveText: "急停止や急な方向転換をくり返すトリッキー機。" },
+    { type: "midBoss", name: "中ボス：デビルエイリアン", waveText: "WAVE 5", moveText: "左右移動から扇状弾と全方位弾を切り替える。" },
+    { type: "finalBoss", name: "ラスボス：ヴォイド・エンペラー", waveText: "WAVE 10", moveText: "弾幕・回転ワインダー・高速狙撃の3形態攻撃。" }
   ];
 
   const ENCYCLOPEDIA_ITEMS = [
@@ -964,8 +964,8 @@
 
   function isPointInRect(x, y, rect) { return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height; }
 
-  function spawnMidBoss() { boss = { type: "mid", name: "Δ-GUARDIAN", x: canvas.width / 2 - 46, y: 80, width: 92, height: 60, hp: 75, maxHp: 75, vx: 2.8, shootTimer: 0, patternCount: 0, subPatternTimer: 0 }; }
-  function spawnFinalBoss() { boss = { type: "final", name: "Ω-OVERLORD", x: canvas.width / 2 - 64, y: 85, width: 128, height: 82, hp: 900, maxHp: 900, vx: 3.9, shootTimer: 0, patternCount: 0, subPatternTimer: 0, winderAngle: 0 }; }
+  function spawnMidBoss() { boss = { type: "mid", name: "デビルエイリアン", x: canvas.width / 2 - 46, y: 80, width: 92, height: 60, hp: 75, maxHp: 75, vx: 2.8, shootTimer: 0, patternCount: 0, subPatternTimer: 0 }; }
+  function spawnFinalBoss() { boss = { type: "final", name: "ヴォイド・エンペラー", x: canvas.width / 2 - 64, y: 85, width: 128, height: 82, hp: 900, maxHp: 900, vx: 3.9, shootTimer: 0, patternCount: 0, subPatternTimer: 0, winderAngle: 0 }; }
 
   function enterWave(targetWave) {
     wave = Math.max(1, Math.min(MAX_WAVE, targetWave));
@@ -1975,7 +1975,7 @@
     updateAndDrawStarfield(true, 0.6);
     ctx.fillStyle = "rgba(0, 10, 20, 0.76)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffd700"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center"; ctx.fillText("GAME CLEAR!", canvas.width / 2, canvas.height / 2 - 68);
-    ctx.fillStyle = "#00ffcc"; ctx.font = "bold 16px sans-serif"; ctx.fillText("Ω-OVERLORD 撃破おめでとう！", canvas.width / 2, canvas.height / 2 - 32);
+    ctx.fillStyle = "#00ffcc"; ctx.font = "bold 16px sans-serif"; ctx.fillText("ヴォイド・エンペラー 撃破おめでとう！", canvas.width / 2, canvas.height / 2 - 32);
     ctx.fillStyle = "white"; ctx.font = "18px sans-serif"; ctx.fillText("FINAL SCORE: " + score, canvas.width / 2, canvas.height / 2 + 6);
     ctx.fillStyle = "#ffd700"; ctx.font = "bold 16px sans-serif"; ctx.fillText("HIGH SCORE: " + highScore, canvas.width / 2, canvas.height / 2 + 38);
     drawBackToMenuButton("#ffd700", "#ffd700"); drawDebugOverlay();
