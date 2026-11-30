@@ -204,7 +204,7 @@
     { type: "tank", name: "隕石", waveText: "WAVE 2〜", moveText: "動きはゆっくりだが耐久力が高い大型体。" },
     { type: "dash", name: "ライトニング", waveText: "WAVE 3〜", moveText: "猛スピードで一気に突進してくる高速機。" },
     { type: "zigzag", name: "シャドウウィスプ", waveText: "WAVE 4〜", moveText: "左右にゆらゆら蛇行しながら降下する。" },
-    { type: "weave", name: "グリーンサーファー", waveText: "WAVE 5〜", moveText: "画面の左右の壁で反射しながら斜めに進む。" },
+    { type: "weave", name: "グリーンサーファー", waveText: "WAVE 6〜", moveText: "画面の左右の壁で反射しながら斜めに進む。" },
     { type: "erratic", name: "アクアノイド", waveText: "WAVE 7〜", moveText: "急停止や急な方向転換をくり返すトリッキー機。" },
     { type: "midBoss", name: "中ボス：デビルエイリアン", waveText: "WAVE 5", moveText: "左右移動から扇状弾と全方位弾を切り替える。" },
     { type: "finalBoss", name: "ラスボス：ヴォイド・エンペラー", waveText: "WAVE 10", moveText: "弾幕・回転ワインダー・高速狙撃の3形態攻撃。" }
@@ -1217,7 +1217,7 @@
     if (wave >= 2) availableTypes.push("tank");
     if (wave >= 3) availableTypes.push("dash");
     if (wave >= 4) availableTypes.push("zigzag");
-    if (wave >= 5) availableTypes.push("weave");
+    if (wave >= 6) availableTypes.push("weave");
     if (wave >= 7) availableTypes.push("erratic");
 
     const type = availableTypes[Math.floor(Math.random() * availableTypes.length)];
