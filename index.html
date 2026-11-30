@@ -182,6 +182,7 @@
   let confirmReset = false;
   let encyclopediaTab = "enemies";
   let encyclopediaPage = 0;
+  let debugCardPage = 0;
   let score = 0;
   let highScore = loadHighScore();
   let wave = 1;
@@ -827,6 +828,33 @@
     return choices.map((c, idx) => ({ x: startX, y: startY + idx * (cardH + gap), width: cardW, height: cardH, choice: c }));
   }
 
+  function getDebugCardListLayout() {
+    const perPage = 6;
+    const totalPages = Math.max(1, Math.ceil(upgradePool.length / perPage));
+    const safePage = Math.max(0, Math.min(totalPages - 1, debugCardPage));
+    const slice = upgradePool.slice(safePage * perPage, (safePage + 1) * perPage);
+    const cardW = 316, cardH = 52, startX = (canvas.width - cardW) / 2, startY = 82, gap = 8;
+    const cardRects = slice.map((card, idx) => {
+      const stars = rollCardStarsForFixedRank(card.fixedStars);
+      return {
+        x: startX,
+        y: startY + idx * (cardH + gap),
+        width: cardW,
+        height: cardH,
+        card,
+        stars
+      };
+    });
+    return {
+      totalPages,
+      currentPage: safePage,
+      cardRects,
+      prev: { x: 22, y: 448, width: 92, height: 32 },
+      next: { x: canvas.width - 114, y: 448, width: 92, height: 32 },
+      cancel: { x: (canvas.width - 190) / 2, y: 488, width: 190, height: 36 }
+    };
+  }
+
   function getStartButtonRect() { return { x: (canvas.width - 220) / 2, y: 256, width: 220, height: 46 }; }
   function getEncyclopediaButtonRect() { return { x: (canvas.width - 200) / 2, y: 312, width: 200, height: 38 }; }
   function getMuteButtonRect() { return { x: (canvas.width - 200) / 2, y: 358, width: 200, height: 36 }; }
@@ -864,7 +892,7 @@
       { id: "god", label: isGodMode ? "無敵:ON" : "無敵:OFF", x: startX, y, width: btnW, height: btnH },
       { id: "waveSelect", label: "WAVE選択", x: startX + (btnW + gap), y, width: btnW, height: btnH },
       { id: "boss", label: wave < 5 ? "中ボスへ" : "ラスボスへ", x: startX + (btnW + gap) * 2, y, width: btnW, height: btnH },
-      { id: "card", label: "カード選択", x: startX + (btnW + gap) * 3, y, width: btnW, height: btnH }
+      { id: "card", label: "カード一覧", x: startX + (btnW + gap) * 3, y, width: btnW, height: btnH }
     ];
   }
 
@@ -897,13 +925,13 @@
     if (actionId === "god") { isGodMode = !isGodMode; if (isGodMode && player.hp <= 0) player.hp = player.maxHp; }
     else if (actionId === "waveSelect") { clearStickInput(); clearKeyInput(); gameState = "waveSelect"; }
     else if (actionId === "boss") { enterWave(wave < 5 ? 5 : 10); }
-    else if (actionId === "card") { clearStickInput(); clearKeyInput(); generateChoices(); gameState = "choosing"; }
+    else if (actionId === "card") { clearStickInput(); clearKeyInput(); debugCardPage = 0; gameState = "debugCardSelect"; }
   }
 
   function resetGameStats() {
     clearStickInput(); clearKeyInput();
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; shotSequenceCount = 0; bombFlashTimer = 0;
-    boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false;
+    boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false; debugCardPage = 0;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
     player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
     player.sideShotLevel = 0; player.pierceChance = 0; player.miniBombChance = 0;
@@ -952,6 +980,33 @@
         if (encyclopediaPage < totalPages - 1 && isPointInRect(x, y, nav.next)) { encyclopediaPage++; return; }
       }
       if (isPointInRect(x, y, nav.back)) gameState = "menu";
+      return;
+    }
+    if (gameState === "debugCardSelect") {
+      if (!isDebugMode) { gameState = "playing"; return; }
+      const layout = getDebugCardListLayout();
+      for (const item of layout.cardRects) {
+        if (isPointInRect(x, y, item)) {
+          item.card.applyWithStars(item.stars);
+          clearStickInput();
+          clearKeyInput();
+          gameState = "playing";
+          return;
+        }
+      }
+      if (layout.currentPage > 0 && isPointInRect(x, y, layout.prev)) {
+        debugCardPage = layout.currentPage - 1;
+        return;
+      }
+      if (layout.currentPage < layout.totalPages - 1 && isPointInRect(x, y, layout.next)) {
+        debugCardPage = layout.currentPage + 1;
+        return;
+      }
+      if (isPointInRect(x, y, layout.cancel)) {
+        clearStickInput();
+        clearKeyInput();
+        gameState = "playing";
+      }
       return;
     }
     if (gameState === "paused") {
@@ -1047,7 +1102,7 @@
       return;
     }
     if (!isDebugMode) return;
-    if (gameState !== "playing" && gameState !== "choosing" && gameState !== "waveSelect") return;
+    if (gameState !== "playing" && gameState !== "choosing" && gameState !== "waveSelect" && gameState !== "debugCardSelect") return;
     if (e.key === "i" || e.key === "I") handleDebugAction("god");
     else if (e.key === "b" || e.key === "B") handleDebugAction("boss");
     else if (e.key === "c" || e.key === "C") handleDebugAction("card");
@@ -1508,6 +1563,69 @@
     ctx.restore();
   }
 
+  function drawDebugCardSelectScreen() {
+    updateAndDrawStarfield(true, 0.35);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.82)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("DEBUG: 強化カード一覧", canvas.width / 2, 44);
+
+    ctx.fillStyle = "#cccccc";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("付与したいカードをタップしてください", canvas.width / 2, 66);
+
+    const layout = getDebugCardListLayout();
+    for (const item of layout.cardRects) {
+      const isRare = item.card.rarity === "rare";
+      const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" };
+      const titleColor = starColors[item.stars] || "#ffd700";
+      ctx.fillStyle = isRare ? "#2a1638" : (item.stars === 3 ? "#221636" : "#152032");
+      ctx.strokeStyle = isRare ? "#ff66ff" : (item.stars === 3 ? "#ff77ff" : (item.stars === 2 ? "#00e5ff" : "#00ffcc"));
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(item.x, item.y, item.width, item.height);
+      ctx.strokeRect(item.x, item.y, item.width, item.height);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = titleColor;
+      ctx.font = "bold 13.5px sans-serif";
+      ctx.fillText(getStarLabel(item.stars) + " " + item.card.baseTitle, item.x + 12, item.y + 20);
+
+      ctx.fillStyle = "#dce6f2";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(item.card.getDesc(item.stars), item.x + 12, item.y + 39);
+    }
+
+    if (layout.currentPage > 0) {
+      ctx.fillStyle = "#162232"; ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 1.5;
+      ctx.fillRect(layout.prev.x, layout.prev.y, layout.prev.width, layout.prev.height);
+      ctx.strokeRect(layout.prev.x, layout.prev.y, layout.prev.width, layout.prev.height);
+      ctx.fillStyle = "#00ffcc"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("◀ 前へ", layout.prev.x + layout.prev.width / 2, layout.prev.y + 20);
+    }
+
+    ctx.fillStyle = "#cccccc"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText((layout.currentPage + 1) + " / " + layout.totalPages, canvas.width / 2, layout.prev.y + 20);
+
+    if (layout.currentPage < layout.totalPages - 1) {
+      ctx.fillStyle = "#162232"; ctx.strokeStyle = "#00ffcc"; ctx.lineWidth = 1.5;
+      ctx.fillRect(layout.next.x, layout.next.y, layout.next.width, layout.next.height);
+      ctx.strokeRect(layout.next.x, layout.next.y, layout.next.width, layout.next.height);
+      ctx.fillStyle = "#00ffcc"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("次へ ▶", layout.next.x + layout.next.width / 2, layout.next.y + 20);
+    }
+
+    ctx.fillStyle = "#162032"; ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2;
+    ctx.fillRect(layout.cancel.x, layout.cancel.y, layout.cancel.width, layout.cancel.height);
+    ctx.strokeRect(layout.cancel.x, layout.cancel.y, layout.cancel.width, layout.cancel.height);
+    ctx.fillStyle = "#ffd700"; ctx.font = "bold 13.5px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("キャンセルして戻る", layout.cancel.x + layout.cancel.width / 2, layout.cancel.y + 23);
+
+    drawDebugOverlay();
+  }
+
   function drawEncyclopediaScreen() {
     updateAndDrawStarfield(true, 0.35);
     ctx.fillStyle = "rgba(0, 0, 0, 0.78)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1706,6 +1824,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (gameState === "menu") drawMenuScreen();
       else if (gameState === "encyclopedia") drawEncyclopediaScreen();
+      else if (gameState === "debugCardSelect") drawDebugCardSelectScreen();
       else if (gameState === "paused") { drawPlayingScene(); drawPausedScreen(); }
       else if (gameState === "waveSelect") drawWaveSelectScreen();
       else if (gameState === "playing") {
