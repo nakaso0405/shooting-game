@@ -368,7 +368,7 @@
     petCount: 0,
     sideShotLevel: 0,
     pierceChance: 0,
-    miniBombChance: 0,
+    miniBombLevel: 0,
     fireInterval: 16,
     bulletCount: 1,
     bulletSpeed: 9,
@@ -501,19 +501,20 @@
   function firePetBullets() {
     if (player.petCount <= 0) return;
     if (frameCount % 20 !== 0) return;
+    const hasBombAll = player.miniBombLevel > 0;
     for (let idx = 0; idx < player.petCount; idx++) {
       const pos = getPetPosition(idx);
       bullets.push({
-        x: pos.x - 2.5,
+        x: pos.x - (hasBombAll ? 5.5 : 2.5),
         y: pos.y - 8,
-        width: 5,
-        height: 11,
+        width: hasBombAll ? 11 : 5,
+        height: hasBombAll ? 11 : 11,
         vx: 0,
         vy: player.bulletSpeed + 1.5,
         damage: 1,
         homing: false,
         piercing: false,
-        isMiniBomb: false,
+        isMiniBomb: hasBombAll,
         fromPet: true,
         hitEnemies: new Set(),
         bossHitCooldown: 0
@@ -780,7 +781,7 @@
     { id: "bulletSize", minWave: 1, fixedStars: 1, rarity: "normal", baseTitle: "ビッグバレット", applyWithStars: () => { player.bulletWidth = Math.min(24, player.bulletWidth + 3); player.bulletHeight = Math.min(34, player.bulletHeight + 4); }, getDesc: () => "弾のサイズUP" },
     { id: "homing", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ホーミング弾", applyWithStars: () => { player.homingLevel = Math.min(3, player.homingLevel + 1); }, getDesc: () => getHomingInterval(Math.min(3, player.homingLevel + 1)) + "発に1回、追尾弾が発射される" },
     { id: "pet", minWave: 2, fixedStars: 2, rarity: "normal", baseTitle: "ペット召喚", applyWithStars: () => { player.petCount = Math.min(MAX_PETS, player.petCount + 1); }, getDesc: () => "ペット追加（最大" + MAX_PETS + "匹 / 現在" + Math.min(MAX_PETS, player.petCount + 1) + "匹・被弾1回肩代わり）" },
-    { id: "miniBomb", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ミニ爆弾", applyWithStars: () => { player.miniBombChance = player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, Number((player.miniBombChance + 0.10).toFixed(2))); }, getDesc: () => "確率で丸いミニ爆弾発射＆周囲小爆発（" + Math.round((player.miniBombChance <= 0 ? 0.05 : Math.min(0.40, player.miniBombChance + 0.10)) * 100) + "%）" },
+    { id: "miniBomb", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ミニ爆弾", applyWithStars: () => { player.miniBombLevel = Math.min(3, player.miniBombLevel + 1); }, getDesc: () => player.miniBombLevel <= 0 ? "発射する弾が全てミニ爆弾になり周囲を小爆発" : "爆弾の爆発範囲＆爆風ダメージUP（Lv." + Math.min(3, player.miniBombLevel + 1) + "）" },
     { id: "hyperBlitz", minWave: 6, fixedStars: 3, rarity: "rare", baseTitle: "ハイパーブリッツ", applyWithStars: () => { player.speed = Math.min(8.0, Number((player.speed + 1.3).toFixed(1))); player.bulletWidth = Math.min(24, player.bulletWidth + 5); player.bulletHeight = Math.min(34, player.bulletHeight + 6); }, getDesc: () => "移動速度UP＆巨大弾化" }
   ];
 
@@ -805,6 +806,7 @@
       if (u.id === "homing" && player.homingLevel >= 3) return false;
       if (u.id === "pet" && player.petCount >= MAX_PETS) return false;
       if (u.id === "sideShot" && player.sideShotLevel >= 4) return false;
+      if (u.id === "miniBomb" && player.miniBombLevel >= 3) return false;
       return true;
     });
     const weightsMap = getCurrentStarWeights();
@@ -934,7 +936,7 @@
     boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false; debugCardPage = 0;
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
     player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
-    player.sideShotLevel = 0; player.pierceChance = 0; player.miniBombChance = 0;
+    player.sideShotLevel = 0; player.pierceChance = 0; player.miniBombLevel = 0;
     player.fireInterval = 16; player.bulletCount = 1; player.bulletSpeed = 9; player.bulletDamage = 1;
     player.bulletWidth = 6; player.bulletHeight = 14;
     player.x = canvas.width / 2 - 20; player.y = canvas.height - 75;
@@ -1213,7 +1215,7 @@
   function isColliding(a, b) { return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y; }
 
   function rollShotSpecialType() {
-    if (player.miniBombChance > 0 && Math.random() < player.miniBombChance) {
+    if (player.miniBombLevel > 0) {
       return "miniBomb";
     }
     if (player.pierceChance > 0 && Math.random() < player.pierceChance) {
@@ -1235,8 +1237,9 @@
       const specialType = rollShotSpecialType();
       const isMiniBomb = specialType === "miniBomb";
       const isPierce = specialType === "pierce";
-      const bw = isPierce ? Math.max(4, Math.min(8, Math.round(player.bulletWidth * 0.7))) : (isMiniBomb ? 12 : player.bulletWidth);
-      const bh = isPierce ? Math.max(22, Math.round(player.bulletHeight * 1.45)) : (isMiniBomb ? 12 : player.bulletHeight);
+      const miniBombSize = 11 + Math.max(0, player.miniBombLevel - 1) * 2;
+      const bw = isPierce ? Math.max(4, Math.min(8, Math.round(player.bulletWidth * 0.7))) : (isMiniBomb ? miniBombSize : player.bulletWidth);
+      const bh = isPierce ? Math.max(22, Math.round(player.bulletHeight * 1.45)) : (isMiniBomb ? miniBombSize : player.bulletHeight);
 
       bullets.push({
         x: isMiniBomb ? (player.x + player.width / 2 - bw / 2) : (isPierce ? (player.x + player.width / 2 - bw / 2 + offsetIndex * 8) : centerX),
@@ -1245,8 +1248,8 @@
         height: bh,
         vx: Math.sin(angle) * player.bulletSpeed,
         vy: Math.cos(angle) * player.bulletSpeed,
-        damage: isMiniBomb ? player.bulletDamage + 1 : (isPierce ? player.bulletDamage + 1 : player.bulletDamage),
-        homing: !isMiniBomb && isHomingShot,
+        damage: isMiniBomb ? player.bulletDamage + player.miniBombLevel : (isPierce ? player.bulletDamage + 1 : player.bulletDamage),
+        homing: isHomingShot,
         piercing: isPierce,
         isMiniBomb: isMiniBomb,
         fromPet: false,
@@ -1256,9 +1259,10 @@
     }
 
     if (player.sideShotLevel > 0) {
+      const hasBombAll = player.miniBombLevel > 0;
       const sideSpeed = Math.max(5.5, player.bulletSpeed * 0.85);
-      const sideDamage = Math.max(1, Math.floor(player.bulletDamage * 0.8));
-      const sideSize = player.sideShotLevel >= 3 ? 8 : 6;
+      const sideDamage = Math.max(1, Math.floor(player.bulletDamage * 0.8)) + (hasBombAll ? player.miniBombLevel : 0);
+      const sideSize = hasBombAll ? (10 + Math.max(0, player.miniBombLevel - 1) * 2) : (player.sideShotLevel >= 3 ? 8 : 6);
       const midY = player.y + player.height / 2 - sideSize / 2;
       const dirs = [-1, 1];
 
@@ -1273,7 +1277,7 @@
           damage: sideDamage,
           homing: false,
           piercing: false,
-          isMiniBomb: false,
+          isMiniBomb: hasBombAll,
           fromPet: false,
           hitEnemies: new Set(),
           bossHitCooldown: 0
@@ -1289,7 +1293,7 @@
             damage: sideDamage,
             homing: false,
             piercing: false,
-            isMiniBomb: false,
+            isMiniBomb: hasBombAll,
             fromPet: false,
             hitEnemies: new Set(),
             bossHitCooldown: 0
@@ -1306,7 +1310,7 @@
             damage: sideDamage,
             homing: false,
             piercing: false,
-            isMiniBomb: false,
+            isMiniBomb: hasBombAll,
             fromPet: false,
             hitEnemies: new Set(),
             bossHitCooldown: 0
@@ -1317,8 +1321,10 @@
   }
 
   function triggerMiniBombAoE(cx, cy, dmg) {
-    const blastRadius = 64;
-    spawnExplosion(cx, cy, "mini_bomb", 1.25);
+    const levelBonus = Math.max(0, player.miniBombLevel - 1);
+    const blastRadius = 64 + levelBonus * 18;
+    const blastScale = 1.25 + levelBonus * 0.25;
+    spawnExplosion(cx, cy, "mini_bomb", blastScale);
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
