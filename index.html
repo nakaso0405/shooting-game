@@ -71,6 +71,9 @@
   const MAX_BARRIERS = 3;
   const MAX_PETS = 3;
 
+  const ENEMY_ITEM_DROP_CHANCE = 0.02;
+  const SKY_ITEM_SPAWN_INTERVAL = 2400;
+
   function createSafeAudio(src) {
     try {
       const audio = new Audio(src);
@@ -691,11 +694,11 @@
   }
 
   function maybeDropItemFromEnemy(e) {
-    if (Math.random() < 0.05) spawnItemAt(e.x + e.width / 2, e.y + e.height / 2);
+    if (Math.random() < ENEMY_ITEM_DROP_CHANCE) spawnItemAt(e.x + e.width / 2, e.y + e.height / 2);
   }
 
   function maybeSpawnSkyItem() {
-    if (frameCount > 0 && frameCount % 1080 === 0) spawnItemAt(28 + Math.random() * (canvas.width - 56), -28);
+    if (frameCount > 0 && frameCount % SKY_ITEM_SPAWN_INTERVAL === 0) spawnItemAt(28 + Math.random() * (canvas.width - 56), -28);
   }
 
   function collectItem(item) {
