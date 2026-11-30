@@ -4,9 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="google-site-verification" content="leS6OKnXc8p_wwQkuejCzGJSGhGD78LzByDo24s8xTk" />
-<meta name="description" content="スマホ・PCのブラウザでそのまま遊べる自作ローグライク・シューティングゲーム！カードを強化して全10WAVEのボス撃破を目指そう。">
-<meta name="keywords" content="シューティングゲーム, ローグライク, ブラウザゲーム, 無料ゲーム, インディーゲーム">
-<title>ローグライク・シューティング</title>
+<meta name="description" content="Play Roguelike Shooting right in your mobile or PC browser! Power up with cards and defeat bosses across all 10 waves.">
+<meta name="keywords" content="shooting game, roguelike, browser game, free game, indie game">
+<title>Roguelike Shooting</title>
+
+<!-- === アイコン設定（ここを追加しました） === -->
+<!-- PCブラウザのタブに表示されるアイコン（ファビコン） -->
+<link rel="icon" type="image/png" href="./icon.png">
+<!-- スマホの「ホーム画面に追加」時に表示されるアイコン -->
+<link rel="apple-touch-icon" href="./icon.png">
+<!-- Androidや一部の環境向けの設定 -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rogue Shooting">
+<!-- ======================================= -->
+
 <style>
   body {
     background-color: #111;
@@ -374,6 +385,7 @@
     homingLevel: 0,
     petCount: 0,
     sideShotLevel: 0,
+    type: "normal",
     pierceChance: 0,
     miniBombLevel: 0,
     fireInterval: 16,
