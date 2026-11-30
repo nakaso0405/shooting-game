@@ -1419,6 +1419,7 @@
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
+      if (!e) continue;
       const ecx = e.x + e.width / 2;
       const ecy = e.y + e.height / 2;
       if (Math.hypot(ecx - cx, ecy - cy) <= blastRadius + Math.max(e.width, e.height) * 0.35) {
@@ -1516,7 +1517,7 @@
     }
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
-      if (e.y + e.height < 0) continue;
+      if (!e || e.y + e.height < 0) continue;
       const tx = e.x + e.width / 2, ty = e.y + e.height / 2, dist = Math.hypot(tx - bx, ty - by);
       if (dist < bestDist) { bestDist = dist; bestTarget = { x: tx, y: ty }; }
     }
@@ -1614,8 +1615,9 @@
     }
 
     for (let j = bullets.length - 1; j >= 0; j--) {
+      if (gameState !== "playing" || !boss) return;
       const b = bullets[j];
-      if (b.bossHitCooldown > 0) continue;
+      if (!b || b.bossHitCooldown > 0) continue;
       if (isColliding(b, boss)) {
         const bx = b.x + b.width / 2, by = b.y + b.height / 2;
         if (b.isMiniBomb) {
@@ -1638,7 +1640,7 @@
         }
       }
     }
-    if (boss && !isPlayerProtected() && isColliding(getPlayerHitbox(), boss)) damagePlayer(boss.type === "final" ? 2 : 1);
+    if (boss && gameState === "playing" && !isPlayerProtected() && isColliding(getPlayerHitbox(), boss)) damagePlayer(boss.type === "final" ? 2 : 1);
   }
 
   function drawDebugOverlay() {
@@ -1985,7 +1987,7 @@
     for (let i = 0; i < bullets.length; i++) drawSinglePlayerBullet(bullets[i]);
     for (let i = 0; i < items.length; i++) drawItem(items[i]);
     if (wave === 5 || wave === 10) { if (boss) drawEnemyIllustration(boss); }
-    else { for (let i = 0; i < enemies.length; i++) drawEnemyIllustration(enemies[i]); }
+    else { for (let i = 0; i < enemies.length; i++) { if (enemies[i]) drawEnemyIllustration(enemies[i]); } }
     for (let i = 0; i < enemyBullets.length; i++) { const eb = enemyBullets[i]; ctx.fillStyle = eb.color || "#ff55aa"; ctx.fillRect(eb.x, eb.y, eb.width, eb.height); }
     updateAndDrawEffects(false);
     drawHudAndPauseButton();
@@ -2019,7 +2021,9 @@
           spawnEnemy();
           const playerHitbox = getPlayerHitbox();
           for (let i = enemies.length - 1; i >= 0; i--) {
+            if (gameState !== "playing") break;
             const e = enemies[i];
+            if (!e) continue;
             updateAndDrawEnemy(e);
             if (!isPlayerProtected() && isColliding(playerHitbox, e)) {
               spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, e.type, e.type === "tank" ? 1.3 : 1.0);
@@ -2029,15 +2033,16 @@
             }
             let destroyed = false;
             for (let j = bullets.length - 1; j >= 0; j--) {
+              if (gameState !== "playing") break;
               const b = bullets[j];
-              if (b.hitEnemies && b.hitEnemies.has(e)) continue;
+              if (!b || (b.hitEnemies && b.hitEnemies.has(e))) continue;
               if (isColliding(b, e)) {
                 const bx = b.x + b.width / 2, by = b.y + b.height / 2;
                 if (b.isMiniBomb) {
                   bullets.splice(j, 1);
                   const waveEnded = triggerMiniBombAoE(bx, by, b.damage);
                   destroyed = !enemies[i] || enemies[i].hp <= 0;
-                  if (waveEnded) break;
+                  if (waveEnded || gameState !== "playing") break;
                   break;
                 }
                 e.hp -= b.damage;
@@ -2055,6 +2060,7 @@
                 }
               }
             }
+            if (gameState !== "playing") break;
             if (destroyed) {
               if (killsInWave >= killsToNextWave) { clearStickInput(); generateChoices(); gameState = "choosing"; break; }
               continue;
@@ -2064,16 +2070,19 @@
         }
 
         const playerHitboxForBullets = getPlayerHitbox();
-        for (let i = enemyBullets.length - 1; i >= 0; i--) {
-          const eb = enemyBullets[i];
-          eb.x += eb.vx; eb.y += eb.vy;
-          ctx.fillStyle = eb.color || "#ff55aa"; ctx.fillRect(eb.x, eb.y, eb.width, eb.height);
-          if (!isPlayerProtected() && isColliding(playerHitboxForBullets, eb)) {
-            const hitDamage = eb.damage || 1; enemyBullets.splice(i, 1);
-            if (damagePlayer(hitDamage)) break;
-            continue;
+        if (gameState === "playing") {
+          for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            const eb = enemyBullets[i];
+            if (!eb) continue;
+            eb.x += eb.vx; eb.y += eb.vy;
+            ctx.fillStyle = eb.color || "#ff55aa"; ctx.fillRect(eb.x, eb.y, eb.width, eb.height);
+            if (!isPlayerProtected() && isColliding(playerHitboxForBullets, eb)) {
+              const hitDamage = eb.damage || 1; enemyBullets.splice(i, 1);
+              if (damagePlayer(hitDamage)) break;
+              continue;
+            }
+            if (eb.y > canvas.height + 20 || eb.x < -20 || eb.x > canvas.width + 20) enemyBullets.splice(i, 1);
           }
-          if (eb.y > canvas.height + 20 || eb.x < -20 || eb.x > canvas.width + 20) enemyBullets.splice(i, 1);
         }
 
         updateAndDrawEffects(true);
@@ -2082,7 +2091,7 @@
           ctx.save(); ctx.fillStyle = "rgba(255, 245, 200, " + (bombFlashTimer / 18) * 0.45 + ")";
           ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
         }
-        drawHudAndPauseButton();
+        if (gameState === "playing") drawHudAndPauseButton();
       } else if (gameState === "choosing") drawChoosingScreen();
       else if (gameState === "gameover") drawGameOverScreen();
       else if (gameState === "victory") drawVictoryScreen();
