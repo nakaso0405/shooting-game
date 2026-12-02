@@ -8,6 +8,7 @@
 <meta name="keywords" content="shooting game, roguelike, browser game, free game, indie game">
 <title>Roguelike Shooting</title>
 
+<!-- アイコン設定 -->
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="apple-touch-icon" href="./icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -78,7 +79,7 @@
   const MAX_PETS = 3;
 
   const ENEMY_ITEM_DROP_CHANCE = 0.02;
-  const SKY_ITEM_SPAWN_INTERVAL =  100;
+  const SKY_ITEM_SPAWN_INTERVAL = 2400;
 
   function createSafeAudio(src) {
     try {
@@ -695,6 +696,24 @@
   }
 
   let bullets = [], enemies = [], enemyBullets = [], items = [], choices = [], boss = null;
+  let acquiredCards = [];
+
+  function recordAcquiredCard(card, stars) {
+    if (!card) return;
+    const safeStars = rollCardStarsForFixedRank(stars || card.fixedStars);
+    const existing = acquiredCards.find((entry) => entry.id === card.id && entry.stars === safeStars);
+    if (existing) {
+      existing.count++;
+    } else {
+      acquiredCards.push({
+        id: card.id,
+        baseTitle: card.baseTitle,
+        stars: safeStars,
+        rarity: card.rarity,
+        count: 1
+      });
+    }
+  }
 
   function spawnItemAt(x, y, forcedType = null) {
     const types = ["heart", "barrier", "bomb"];
@@ -854,7 +873,15 @@
       const pickedCard = pickWeightedCard(activePool, weightsMap);
       const starsCount = rollCardStarsForFixedRank(pickedCard.fixedStars);
       if (starsCount === 3) star3Count++;
-      choices.push({ card: pickedCard, stars: starsCount, rarity: pickedCard.rarity, apply: () => pickedCard.applyWithStars(starsCount) });
+      choices.push({
+        card: pickedCard,
+        stars: starsCount,
+        rarity: pickedCard.rarity,
+        apply: () => {
+          pickedCard.applyWithStars(starsCount);
+          recordAcquiredCard(pickedCard, starsCount);
+        }
+      });
       remaining.splice(remaining.indexOf(pickedCard), 1);
     }
   }
@@ -940,10 +967,10 @@
   function getBarrierButtonRect() { return { x: 12, y: isDebugMode ? canvas.height - 76 : canvas.height - 46, width: 102, height: 34 }; }
   function getBombButtonRect() { return { x: canvas.width - 96, y: isDebugMode ? canvas.height - 76 : canvas.height - 46, width: 84, height: 34 }; }
 
-  function getResumeButtonRect() { return { x: (canvas.width - 210) / 2, y: 212, width: 210, height: 42 }; }
-  function getPauseRetryButtonRect() { return { x: (canvas.width - 210) / 2, y: 264, width: 210, height: 42 }; }
-  function getPauseMuteButtonRect() { return { x: (canvas.width - 210) / 2, y: 316, width: 210, height: 42 }; }
-  function getPauseMenuButtonRect() { return { x: (canvas.width - 210) / 2, y: 368, width: 210, height: 42 }; }
+  function getResumeButtonRect() { return { x: (canvas.width - 220) / 2, y: 318, width: 220, height: 38 }; }
+  function getPauseRetryButtonRect() { return { x: (canvas.width - 220) / 2, y: 364, width: 220, height: 36 }; }
+  function getPauseMuteButtonRect() { return { x: (canvas.width - 220) / 2, y: 408, width: 220, height: 36 }; }
+  function getPauseMenuButtonRect() { return { x: (canvas.width - 220) / 2, y: 452, width: 220, height: 36 }; }
 
   function getGameOverRetryButtonRect() { return { x: (canvas.width - 210) / 2, y: canvas.height / 2 + 72, width: 210, height: 44 }; }
   function getBackToMenuButtonRect() { return { x: (canvas.width - 210) / 2, y: canvas.height / 2 + 124, width: 210, height: 44 }; }
@@ -994,6 +1021,7 @@
     clearStickInput(); clearKeyInput();
     score = 0; wave = 1; killsInWave = 0; killsToNextWave = 10; frameCount = 0; shotSequenceCount = 0; bombFlashTimer = 0;
     boss = null; particles = []; shockwaves = []; screenShake = 0; isGodMode = isDebugMode ? true : false; debugCardPage = 0;
+    acquiredCards = [];
     player.hp = 3; player.maxHp = 3; player.speed = BASE_PLAYER_SPEED; player.invincibleTimer = 0; player.barrierTimer = 0;
     player.barriers = 0; player.bombs = 0; player.homingLevel = 0; player.petCount = 0;
     player.sideShotLevel = 0; player.pierceChance = 0; player.miniBombLevel = 0;
@@ -1088,6 +1116,7 @@
       for (const item of layout.cardRects) {
         if (isPointInRect(x, y, item)) {
           item.card.applyWithStars(item.stars);
+          recordAcquiredCard(item.card, item.stars);
           clearStickInput();
           clearKeyInput();
           gameState = "playing";
@@ -1907,13 +1936,117 @@
   }
 
   function drawPausedScreen() {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#00ffcc"; ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center"; ctx.fillText("PAUSED", canvas.width / 2, 160);
-    ctx.fillStyle = "#cccccc"; ctx.font = "14px sans-serif"; ctx.fillText("WAVE " + wave + "  |  SCORE: " + score, canvas.width / 2, 190);
-    const resumeBtn = getResumeButtonRect(); ctx.fillStyle = "#00ffcc"; ctx.fillRect(resumeBtn.x, resumeBtn.y, resumeBtn.width, resumeBtn.height); ctx.fillStyle = "#05050a"; ctx.font = "bold 16px sans-serif"; ctx.fillText("ゲームに戻る", canvas.width / 2, resumeBtn.y + 27);
-    const retryBtn = getPauseRetryButtonRect(); ctx.fillStyle = "#102826"; ctx.strokeStyle = "#80ffea"; ctx.lineWidth = 2; ctx.fillRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height); ctx.strokeRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height); ctx.fillStyle = "#80ffea"; ctx.font = "bold 15px sans-serif"; ctx.fillText("リトライ（最初から）", canvas.width / 2, retryBtn.y + 27);
-    const muteBtn = getPauseMuteButtonRect(); ctx.fillStyle = isMuted ? "#261829" : "#12242b"; ctx.strokeStyle = isMuted ? "#ff7799" : "#00ffcc"; ctx.lineWidth = 1.5; ctx.fillRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height); ctx.strokeRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height); ctx.fillStyle = isMuted ? "#ff88a8" : "#80ffea"; ctx.font = "bold 14px sans-serif"; ctx.fillText(isMuted ? "BGM: オフ（タップでオン）" : "BGM: オン（タップでオフ）", canvas.width / 2, muteBtn.y + 26);
-    const menuBtn = getPauseMenuButtonRect(); ctx.fillStyle = "#162032"; ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2; ctx.fillRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height); ctx.strokeRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height); ctx.fillStyle = "#ffd700"; ctx.font = "bold 16px sans-serif"; ctx.fillText("メニューに戻る", canvas.width / 2, menuBtn.y + 27);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.86)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ffcc";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", canvas.width / 2, 92);
+
+    ctx.fillStyle = "#cccccc";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("WAVE " + wave + "  |  SCORE: " + score, canvas.width / 2, 114);
+
+    // 取得中の強化カード一覧パネル
+    const panelX = 20, panelY = 128, panelW = canvas.width - 40, panelH = 176;
+    ctx.fillStyle = "rgba(15, 24, 38, 0.95)";
+    ctx.strokeStyle = "#2b4d68";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+    const totalPickedCount = acquiredCards.reduce((sum, item) => sum + item.count, 0);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("取得中の強化カード（計 " + totalPickedCount + " 枚）", panelX + 12, panelY + 20);
+
+    if (acquiredCards.length === 0) {
+      ctx.fillStyle = "#8899aa";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("まだ強化カードを取得していません", canvas.width / 2, panelY + 98);
+    } else {
+      const maxVisible = 8;
+      const visibleList = acquiredCards.slice(0, maxVisible);
+      const cols = 2;
+      const gapX = 8, gapY = 6;
+      const badgeW = (panelW - 24 - gapX) / cols;
+      const badgeH = 28;
+      const startX = panelX + 12;
+      const startY = panelY + 30;
+      const starColors = { 1: "#ffd700", 2: "#80ffea", 3: "#ff99ff" };
+
+      for (let i = 0; i < visibleList.length; i++) {
+        const entry = visibleList[i];
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const bx = startX + col * (badgeW + gapX);
+        const by = startY + row * (badgeH + gapY);
+        const isRare = entry.rarity === "rare";
+        const accentColor = isRare ? "#ff77ff" : (starColors[entry.stars] || "#00ffcc");
+
+        ctx.fillStyle = isRare ? "#271535" : "#162438";
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(bx, by, badgeW, badgeH);
+        ctx.strokeRect(bx, by, badgeW, badgeH);
+
+        const countSuffix = entry.count > 1 ? " ×" + entry.count : "";
+        const label = getStarLabel(entry.stars) + " " + entry.baseTitle + countSuffix;
+        ctx.fillStyle = accentColor;
+        ctx.font = "bold 10.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(label, bx + 7, by + 18);
+      }
+
+      if (acquiredCards.length > maxVisible) {
+        const hiddenTypes = acquiredCards.length - maxVisible;
+        ctx.fillStyle = "#99b2cc";
+        ctx.font = "10.5px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText("…ほか " + hiddenTypes + " 種類", panelX + panelW - 12, panelY + panelH - 7);
+      }
+    }
+
+    ctx.textAlign = "center";
+    const resumeBtn = getResumeButtonRect();
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillRect(resumeBtn.x, resumeBtn.y, resumeBtn.width, resumeBtn.height);
+    ctx.fillStyle = "#05050a";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("ゲームに戻る", canvas.width / 2, resumeBtn.y + 24);
+
+    const retryBtn = getPauseRetryButtonRect();
+    ctx.fillStyle = "#102826";
+    ctx.strokeStyle = "#80ffea";
+    ctx.lineWidth = 2;
+    ctx.fillRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height);
+    ctx.strokeRect(retryBtn.x, retryBtn.y, retryBtn.width, retryBtn.height);
+    ctx.fillStyle = "#80ffea";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("リトライ（最初から）", canvas.width / 2, retryBtn.y + 23);
+
+    const muteBtn = getPauseMuteButtonRect();
+    ctx.fillStyle = isMuted ? "#261829" : "#12242b";
+    ctx.strokeStyle = isMuted ? "#ff7799" : "#00ffcc";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.strokeRect(muteBtn.x, muteBtn.y, muteBtn.width, muteBtn.height);
+    ctx.fillStyle = isMuted ? "#ff88a8" : "#80ffea";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText(isMuted ? "BGM: オフ（タップでオン）" : "BGM: オン（タップでオフ）", canvas.width / 2, muteBtn.y + 22);
+
+    const menuBtn = getPauseMenuButtonRect();
+    ctx.fillStyle = "#162032";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 2;
+    ctx.fillRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height);
+    ctx.strokeRect(menuBtn.x, menuBtn.y, menuBtn.width, menuBtn.height);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("メニューに戻る", canvas.width / 2, menuBtn.y + 23);
   }
 
   function drawMenuScreen() {
